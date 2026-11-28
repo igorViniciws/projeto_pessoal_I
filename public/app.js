@@ -1,0 +1,3444 @@
+﻿// ---- State ----
+let goals = [];
+let globalOfensiva = null;
+let globalOfensivaDaysLeft = null;
+let globalOfensivaFrozen = false;
+let currentDetailGoal = null;
+let deleteTargetId = null;
+let cardCharts = {};
+let detailChart = null;
+let isChatOpen = false;
+let isSending = false;
+
+// ---- Mascot controller ----
+const Mascot = {
+  el: () => document.getElementById('mascotImg'),
+  status: () => document.getElementById('mascotStatus'),
+  set(state, statusText) {
+    const el = this.el();
+    if (!el) return;
+    el.className = `mascot-img mascot-${state}`;
+    if (statusText && this.status()) this.status().textContent = statusText;
+  },
+  idle()     { this.set('idle',     'Pronto pra te motivar 🔥'); },
+  thinking() { this.set('thinking', 'Pensando...'); },
+  speaking() { this.set('speaking', 'Respondendo...'); },
+  excited()  { this.set('excited',  'ISSO AÍ! 🔥'); setTimeout(() => this.idle(), 1600); },
+  angry()    { this.set('angry',    'NÃO DESISTA! ⚔️'); },
+  streak() {
+    const el = this.el();
+    if (!el || el.classList.contains('mascot-streak')) return;
+    this.set('streak', 'OFENSIVA! 🔥');
+    explodirBrasas();
+    el.addEventListener('animationend', () => {
+      this.idle();
+    }, { once: true });
+  }
+};
+
+// ---- Particle system ----
+const _pCanvas = document.getElementById('particulasCanvas');
+const _pCtx = _pCanvas ? _pCanvas.getContext('2d') : null;
+const _particulas = [];
+
+function _criarParticula(explosao = false) {
+  return {
+    x: 120 + (Math.random() - 0.5) * (explosao ? 120 : 80),
+    y: explosao ? 180 + Math.random() * 40 : 210 + Math.random() * 20,
+    vx: (Math.random() - 0.5) * (explosao ? 3 : 0.8),
+    vy: -(Math.random() * (explosao ? 4 : 1.8) + 0.8),
+    tamanho: Math.random() * (explosao ? 5 : 3.5) + 1.5,
+    vida: 1,
+    decay: Math.random() * 0.02 + 0.012,
+    cor: Math.random() > 0.4 ? '#ff7b00' : '#ffd000'
+  };
+}
+
+function explodirBrasas() {
+  for (let i = 0; i < 30; i++) _particulas.push(_criarParticula(true));
+}
+
+// ---- Fullscreen fire burst ao completar check ----
+function fireExplosion() {
+  const canvas = document.createElement('canvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  const COLORS = ['#ff6b00','#ff9500','#ffcc00','#ff4400','#ff3300','#ffdd00'];
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+
+  for (let i = 0; i < 120; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 3 + Math.random() * 11;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - Math.random() * 4,
+      r: 3 + Math.random() * 7,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      life: 1,
+      decay: 0.012 + Math.random() * 0.02,
+      gravity: 0.18 + Math.random() * 0.12,
+    });
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    for (const p of particles) {
+      p.vy += p.gravity;
+      p.x += p.vx; p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) continue;
+      alive = true;
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    if (alive) requestAnimationFrame(tick);
+    else canvas.remove();
+  }
+  tick();
+  // also trigger mascot burst
+  explodirBrasas();
+}
+
+(function _animarParticulas() {
+  if (!_pCtx) return;
+  _pCtx.clearRect(0, 0, _pCanvas.width, _pCanvas.height);
+  if (_particulas.length < 25 && Math.random() < 0.35) _particulas.push(_criarParticula(false));
+  for (let i = _particulas.length - 1; i >= 0; i--) {
+    const p = _particulas[i];
+    p.x += p.vx; p.y += p.vy; p.vida -= p.decay;
+    if (p.vida <= 0) { _particulas.splice(i, 1); continue; }
+    _pCtx.globalAlpha = p.vida;
+    _pCtx.fillStyle = p.cor;
+    _pCtx.beginPath();
+    _pCtx.arc(p.x, p.y, p.tamanho, 0, Math.PI * 2);
+    _pCtx.fill();
+  }
+  _pCtx.globalAlpha = 1;
+  requestAnimationFrame(_animarParticulas);
+})();
+
+const catLabel = { saude:'Saúde', estudos:'Estudos', carreira:'Carreira', financas:'Finanças', habito:'Hábito', outro:'Outro' };
+
+const catMeta = {
+  saude:    { emoji:'🏋️', label:'Academia / Saúde', bg:'rgba(239,68,68,0.12)',    border:'rgba(239,68,68,0.35)',    color:'#f87171' },
+  estudos:  { emoji:'📚', label:'Estudos',           bg:'rgba(59,130,246,0.12)',   border:'rgba(59,130,246,0.35)',   color:'#60a5fa' },
+  carreira: { emoji:'🚀', label:'Carreira',          bg:'rgba(168,85,247,0.12)',   border:'rgba(168,85,247,0.35)',   color:'#c084fc' },
+  financas: { emoji:'💰', label:'Finanças',          bg:'rgba(234,179,8,0.12)',    border:'rgba(234,179,8,0.35)',    color:'#fbbf24' },
+  habito:   { emoji:'⚔️', label:'Hábito',            bg:'rgba(255,107,0,0.12)',    border:'rgba(255,107,0,0.35)',    color:'#fb923c' },
+  outro:    { emoji:'🎯', label:'Outro',             bg:'rgba(20,184,166,0.12)',   border:'rgba(20,184,166,0.35)',   color:'#2dd4bf' },
+};
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ---- Date helpers ----
+function today() { return new Date().toISOString().split('T')[0]; }
+function dateMinusDays(n) { return new Date(Date.now() - n * 86400000).toISOString().split('T')[0]; }
+function last7() { return Array.from({length:7}, (_,i) => dateMinusDays(6-i)); }
+function last30() { return Array.from({length:30}, (_,i) => dateMinusDays(29-i)); }
+function last56Days() { return Array.from({length:56}, (_,i) => dateMinusDays(55-i)); }
+
+function completionRate(checkIns, days) {
+  const set = new Set(checkIns || []);
+  const dates = Array.from({length:days}, (_,i) => dateMinusDays(days-1-i));
+  return Math.round(dates.filter(d => set.has(d)).length / days * 100);
+}
+
+// ---- Flame SVG ----
+function flameSVG(streak, size = 48) {
+  const h = Math.min(100, 40 + streak * 3);
+  const colors = streak === 0 ? ['#333','#222'] : streak < 3 ? ['#ff6b00','#cc3300'] : streak < 10 ? ['#ff9500','#ff4400'] : ['#ffcc00','#ff6b00'];
+  const id = `fg_${streak}_${Math.random().toString(36).slice(2,6)}`;
+  return `<div class="flame-container ${flameClass(streak)}" style="width:${size}px;height:${size*1.25}px">
+    <svg class="flame-svg" viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg">
+      <defs><radialGradient id="${id}" cx="50%" cy="80%" r="60%">
+        <stop offset="0%" stop-color="${colors[0]}"/><stop offset="100%" stop-color="${colors[1]}"/>
+      </radialGradient></defs>
+      <path d="M30 ${90-h} Q20 ${90-h*.6} 15 ${90-h*.3} Q10 90 30 90 Q50 90 45 ${90-h*.3} Q40 ${90-h*.6} 30 ${90-h}Z" fill="url(#${id})"/>
+      ${streak>0?`<path d="M30 ${90-h*.5} Q25 ${90-h*.3} 22 ${90-h*.1} Q26 90 30 90 Q34 90 38 ${90-h*.1} Q35 ${90-h*.3} 30 ${90-h*.5}Z" fill="rgba(255,255,200,0.6)"/>`:''}
+    </svg>
+  </div>`;
+}
+
+function flameClass(s) {
+  if (s === 0) return 'flame-dead';
+  if (s < 3) return 'flame-low';
+  if (s < 10) return 'flame-medium';
+  return 'flame-hot streak-hot';
+}
+
+function deadlineHTML(dl) {
+  if (!dl) return '';
+  const diff = Math.ceil((new Date(dl+'T00:00:00') - new Date().setHours(0,0,0,0)) / 86400000);
+  if (diff < 0) return `<div class="card-deadline urgent">⚔️ Prazo vencido há ${-diff}d</div>`;
+  if (diff === 0) return `<div class="card-deadline urgent">🔥 Prazo hoje!</div>`;
+  if (diff <= 7) return `<div class="card-deadline urgent">⚔️ ${diff} dias restantes</div>`;
+  return `<div class="card-deadline">📗 ${diff} dias</div>`;
+}
+
+// ---- 7-day mini bar (pure HTML, no Chart.js) ----
+function mini7bars(checkIns) {
+  const set = new Set(checkIns || []);
+  const days = last7();
+  const labels = ['D-6','D-5','D-4','D-3','D-2','D-1','Hj'];
+  const maxH = 40;
+  return `<div class="days7-row">` + days.map((d,i) => {
+    const done = set.has(d);
+    const h = done ? maxH : 8;
+    const color = done ? (i===6 ? '#ff6b00' : 'rgba(255,107,0,0.5)') : 'rgba(255,255,255,0.06)';
+    return `<div class="day7-col">
+      <div class="day7-bar" style="height:${h}px;background:${color}"></div>
+      <div class="day7-label">${labels[i]}</div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+// ---- Mini heatmap 28 dias ----
+function miniHeatmap28(checkIns) {
+  const set = new Set(checkIns || []);
+  const cells = Array.from({length:28}, (_,i) => {
+    const d = dateMinusDays(27-i);
+    const done = set.has(d);
+    const isToday = i === 27;
+    return `<div class="hm-cell${done?' hm-done':''}${isToday?' hm-today':''}" title="${d}"></div>`;
+  }).join('');
+  return `<div class="hm-wrap">${cells}</div>`;
+}
+
+// ---- Streak bar com meta ----
+function streakBar(streak, longest) {
+  const targets = [7, 14, 21, 30, 60, 90, 180, 365];
+  const nextTarget = targets.find(t => t > streak) || 365;
+  const prevTarget = targets.filter(t => t <= streak).pop() || 0;
+  const pct = nextTarget === prevTarget ? 100 : Math.round(((streak - prevTarget) / (nextTarget - prevTarget)) * 100);
+  const label = streak >= 365 ? '🏆 Lendário' : `Meta: ${nextTarget}d`;
+  return `<div class="streak-bar-wrap">
+    <div class="streak-bar-labels">
+      <span class="streak-bar-current">🔥 ${streak} dias</span>
+      <span class="streak-bar-target">${label}</span>
+    </div>
+    <div class="streak-bar-track">
+      <div class="streak-bar-fill" style="width:${pct}%"></div>
+    </div>
+  </div>`;
+}
+
+// ---- Sparkline frequência 4 semanas ----
+function sparkline4w(checkIns) {
+  const set = new Set(checkIns || []);
+  const weeks = Array.from({length:4}, (_,w) => {
+    const start = 27 - w*7;
+    let count = 0;
+    for (let d=0; d<7; d++) { if (set.has(dateMinusDays(start-d))) count++; }
+    return count;
+  }).reverse();
+  const max = Math.max(...weeks, 1);
+  const H = 32, W = 48;
+  const pts = weeks.map((v,i) => {
+    const x = (i / 3) * (W-4) + 2;
+    const y = H - 4 - ((v/max) * (H-8));
+    return `${x},${y}`;
+  }).join(' ');
+  const trend = weeks[3] - weeks[0];
+  const trendIcon = trend > 0 ? '↑' : trend < 0 ? '—' : '↑';
+  const trendColor = trend > 0 ? '#4ade80' : trend < 0 ? '#f87171' : '#fbbf24';
+  return `<div class="spark-wrap">
+    <div class="spark-label">Frequência semanal</div>
+    <div class="spark-row">
+      <svg class="spark-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <polyline points="${pts}" fill="none" stroke="rgba(255,107,0,0.7)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        ${weeks.map((v,i) => {
+          const x = (i/3)*(W-4)+2;
+          const y = H-4-((v/max)*(H-8));
+          return `<circle cx="${x}" cy="${y}" r="2.5" fill="${i===3?'#ff6b00':'rgba(255,107,0,0.5)'}"/>`;
+        }).join('')}
+      </svg>
+      <div class="spark-weeks">${weeks.map((v,i)=>`<span class="spark-wk${i===3?' spark-wk-now':''}">${v}x</span>`).join('')}</div>
+      <div class="spark-trend" style="color:${trendColor}">${trendIcon}</div>
+    </div>
+  </div>`;
+}
+
+// ---- Sub chips preview ----
+function subChips(subs) {
+  if (!subs || subs.length === 0) return '';
+  const todayStr = today();
+  const visible = subs.slice(0, 4);
+  const chips = visible.map(s => {
+    const done = (s.checkIns || []).includes(todayStr);
+    return `<span class="sub-chip ${done?'done':''}">${s.icon} ${esc(s.name)}</span>`;
+  }).join('');
+  const more = subs.length > 4 ? `<span class="sub-chip sub-chip-more">+${subs.length-4}</span>` : '';
+  return `<div class="card-subs-preview">${chips}${more}</div>`;
+}
+
+// ---- Render card ----
+function categoryIcon(cat, streak, size = 56, customIcon = null) {
+  const m = catMeta[cat] || catMeta.outro;
+  const icon = customIcon || m.emoji;
+  const badgeBg = streak === 0 ? '#2a2a35' : streak < 3 ? 'rgba(255,107,0,0.85)' : streak < 10 ? '#ff6b00' : '#ffcc00';
+  const badgeColor = streak >= 10 ? '#000' : '#fff';
+  return `<div class="cat-icon-wrap" style="--ci-bg:${m.bg};--ci-border:${m.border};--ci-size:${size}px">
+    <div class="cat-icon-emoji">${icon}</div>
+    <div class="cat-icon-badge" style="background:${badgeBg};color:${badgeColor}">
+      ${streak > 0 ? `🔥${streak}` : '0'}
+    </div>
+  </div>`;
+}
+
+function globalOfensivaHTML() {
+  if (!globalOfensiva) return '';
+  if (!globalOfensiva.active) {
+    return `<div class="ofensiva-banner ofensiva-broken">
+      💀 OFENSIVA QUEBRADA — Você não completou todos os cards por 2 dias seguidos.
+      <button class="btn-end-ofensiva" id="btnEndOfensiva">Fechar</button>
+    </div>`;
+  }
+
+  const totalDays = globalOfensiva.days;
+  const left = globalOfensivaDaysLeft;
+  const done = totalDays - left;
+  const pct = Math.round((done / totalDays) * 100);
+
+  if (left === 0) return `<div class="ofensiva-banner ofensiva-done">⚔️ OFENSIVA CONCLUÍDA! 🏆 ${totalDays} dias conquistados!</div>`;
+
+  const frozenBanner = globalOfensivaFrozen
+    ? `<div class="ofensiva-frozen-warn">🏊 CONGELADA — Você não completou todos os cards ontem. Complete tudo hoje ou a ofensiva quebra!</div>`
+    : '';
+
+  const mapHtml = buildOfensivaMap(totalDays, done);
+
+  return `<div class="ofensiva-banner ofensiva-with-map${globalOfensivaFrozen ? ' ofensiva-is-frozen' : ''}">
+    <div class="ofensiva-banner-top">
+      <span class="ofensiva-title">${globalOfensivaFrozen ? '🏊 OFENSIVA CONGELADA' : '⚔️ OFENSIVA ATIVA'}</span>
+      <span class="ofensiva-counter"><strong>${done}</strong>/${totalDays} dias · <strong>${left}</strong> restante${left!==1?'s':''}</span>
+    </div>
+    ${frozenBanner}
+    <div class="ofensiva-progress-bar"><div class="ofensiva-progress-fill" style="width:${pct}%"></div></div>
+    <div class="ofensiva-map-wrap" id="ofensivaMap">${mapHtml}</div>
+  </div>`;
+}
+
+function buildOfensivaMap(total, done) {
+  const MAX_NODES = Math.min(total, 24);
+  const daysPerNode = total / MAX_NODES;
+  const MILESTONES = {
+    0: { icon:'⚔️', label:'Início', cls:'ms-start' },
+    [Math.round(MAX_NODES * 0.25)]: { icon:'⛽️', label:'1/4', cls:'ms-quarter' },
+    [Math.round(MAX_NODES * 0.5)]:  { icon:'💪', label:'Meio', cls:'ms-half' },
+    [Math.round(MAX_NODES * 0.75)]: { icon:'⚔️', label:'3/4', cls:'ms-three' },
+    [MAX_NODES - 1]: { icon:'🏆', label:'Vitória', cls:'ms-end' },
+  };
+
+  let html = '<div class="omap-track">';
+  for (let i = 0; i < MAX_NODES; i++) {
+    const nodeDayEnd = Math.round((i + 1) * daysPerNode);
+    const isDone = nodeDayEnd <= done;
+    const isCurrent = !isDone && Math.round(i * daysPerNode) <= done;
+    const ms = MILESTONES[i];
+    const isMilestone = !!ms;
+
+    // Linha antes do nó
+    if (i > 0) {
+      const prevDone = Math.round(i * daysPerNode) <= done;
+      html += `<div class="omap-seg${prevDone ? ' seg-done' : isCurrent ? ' seg-active' : ''}"></div>`;
+    }
+
+    if (isCurrent) {
+      html += `<div class="omap-node omap-current" title="Você está aqui — Dia ${done + 1}">
+        <div class="omap-current-flame">🔥</div>
+        <div class="omap-current-label">Dia ${done + 1}</div>
+      </div>`;
+    } else if (isMilestone) {
+      html += `<div class="omap-node omap-milestone ${ms.cls} ${isDone ? 'ms-done' : ''}" title="${ms.label} — Dia ${nodeDayEnd}">
+        <div class="omap-ms-icon">${ms.icon}</div>
+        <div class="omap-ms-label">${ms.label}</div>
+      </div>`;
+    } else {
+      html += `<div class="omap-node omap-day ${isDone ? 'day-done' : 'day-future'}" title="Dia ${nodeDayEnd}">
+        <div class="omap-dot">${isDone ? '✔' : ''}</div>
+      </div>`;
+    }
+  }
+  html += '</div>';
+  return html;
+}
+
+function durationPill(d) {
+  if (!d) return '';
+  return `<span class="duration-pill">⏱️ ${d}/sessão</span>`;
+}
+
+function renderCard(goal) {
+  const s = goal.streak || 0;
+  const doneToday = goal.checkedInToday;
+  const hasSubs = (goal.subcategories || []).length;
+  const rate = completionRate(goal.checkIns, 30);
+  const m = catMeta[goal.category] || catMeta.outro;
+  const isOfensiva = globalOfensiva?.active && (globalOfensivaDaysLeft ?? 1) > 0;
+  return `
+    <div class="goal-card ${doneToday?'checked-today':''} ${isOfensiva?'card-ofensiva':''}" data-id="${goal.id}" style="--card-accent:${m.border}">
+      <div class="card-top">
+        <div class="card-flame-col">${categoryIcon(goal.category, s, 56, goal.customIcon)}</div>
+        <div class="card-info">
+          <div class="card-category" style="color:${m.color}">${goal.customCategory || m.label}</div>
+          <div class="card-title">${esc(goal.title)}</div>
+          <div class="card-why">"${esc(goal.why)}"</div>
+          ${durationPill(goal.duration)}
+        </div>
+      </div>
+      <div class="card-stats">
+        <div class="card-stat">
+          <div class="card-stat-num ${s===0?'dead':''}">${s}</div>
+          <div class="card-stat-label">streak</div>
+        </div>
+        <div class="card-stat">
+          <div class="card-stat-num ${(goal.longestStreak||0)===0?'dead':''}">${goal.longestStreak||0}</div>
+          <div class="card-stat-label">recorde</div>
+        </div>
+        <div class="card-stat">
+          <div class="card-stat-num">${rate}%</div>
+          <div class="card-stat-label">30 dias</div>
+        </div>
+      </div>
+      <div class="card-chart-wrap">
+        ${miniHeatmap28(goal.checkIns)}
+      </div>
+      ${subChips(goal.subcategories)}
+      ${deadlineHTML(goal.deadline)}
+      <div class="card-footer-row">
+        ${hasSubs
+          ? `<button class="btn-quick-checkin btn-checkin-subs" data-id="${goal.id}" disabled>
+               📓 Marque as ${hasSubs} subcategoria${hasSubs>1?'s':''}
+             </button>`
+          : `<button class="btn-quick-checkin" data-id="${goal.id}" ${doneToday?'disabled':''}>
+               ${doneToday ? '✏ Feito hoje!' : '🔥 Feito'}
+             </button>`
+        }
+        ${!hasSubs ? (() => {
+          const tkey = timerKey(goal.id, null);
+          const timer = _timers[tkey];
+          const tLabel = timer ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}` : '⏱️';
+          return `<button class="btn-card-timer ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="" data-label="${esc(goal.title)}" title="Temporizador">${tLabel}</button>`;
+        })() : ''}
+        <button class="btn-view-detail" data-id="${goal.id}">Ver ↑</button>
+      </div>
+    </div>`;
+}
+
+// ---- Load & render ----
+async function loadGlobalOfensiva() {
+  try {
+    const r = await fetch('/api/ofensiva');
+    const d = await r.json();
+    globalOfensiva = d.ofensiva;
+    globalOfensivaDaysLeft = d.daysLeft;
+    globalOfensivaFrozen = d.frozen || false;
+    renderOfensivaBanner();
+  } catch(e) {}
+}
+
+function renderOfensivaBanner() {
+  let banner = document.getElementById('globalOfensivaBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'globalOfensivaBanner';
+    const main = document.querySelector('main.main');
+    if (main) main.insertAdjacentElement('beforebegin', banner);
+  }
+  banner.innerHTML = globalOfensivaHTML();
+  document.getElementById('btnChangeOfensiva')?.addEventListener('click', e => { e.stopPropagation(); openOfensivaModal(); });
+  // banner de quebrada — só fecha o banner
+  document.getElementById('btnEndOfensiva')?.addEventListener('click', async e => {
+    e.stopPropagation();
+    await fetch('/api/ofensiva', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ active: false }) });
+    globalOfensiva = null; globalOfensivaDaysLeft = null; globalOfensivaFrozen = false;
+    renderOfensivaBanner(); renderGoals();
+  });
+}
+
+async function loadGoals() {
+  try {
+    await loadGlobalOfensiva();
+    const r = await fetch('/api/goals');
+    goals = await r.json();
+    renderGoals();
+    loadStats();
+  } catch(e) { showToast('Erro ao carregar metas', 'error'); }
+}
+
+function renderGoals() {
+  const grid = document.getElementById('goalsGrid');
+  const empty = document.getElementById('emptyState');
+  if (goals.length === 0) { empty.style.display = 'block'; grid.innerHTML = ''; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = goals.map(renderCard).join('');
+  bindCardEvents();
+}
+
+function bindCardEvents() {
+  document.querySelectorAll('.btn-quick-checkin:not(:disabled)').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); quickCheckin(b.dataset.id); }));
+  document.querySelectorAll('.btn-view-detail').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openDetail(b.dataset.id); }));
+  document.querySelectorAll('.btn-card-timer').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    openTimer(b.dataset.goalid, b.dataset.subid || null, b.dataset.label, b);
+  }));
+  document.querySelectorAll('.goal-card').forEach(card => card.addEventListener('click', () => openDetail(card.dataset.id)));
+}
+
+function openOfensivaModal() {
+  document.getElementById('ofensivaModal')?.remove();
+  const isActive = globalOfensiva?.active;
+  const modal = document.createElement('div');
+  modal.id = 'ofensivaModal';
+  modal.className = 'sub-edit-modal-overlay';
+  modal.innerHTML = `
+    <div class="sub-edit-modal ofensiva-modal">
+      <div class="sub-edit-header">
+        <span>⚔️ ${isActive ? 'Alterar Ofensiva' : 'Iniciar Ofensiva'}</span>
+        <button class="btn-icon" id="btnCloseOfensiva">✏</button>
+      </div>
+      <p class="ofensiva-desc">${isActive ? `Ofensiva atual: <strong>${globalOfensiva.days} dias</strong>. Escolha uma nova duração:` : 'Declare guerra a todas as suas metas. Escolha quantos dias de comprometimento total:'}</p>
+      <div class="ofensiva-days-grid">
+        <button class="ofensiva-day-btn" data-days="7">7 dias</button>
+        <button class="ofensiva-day-btn" data-days="14">14 dias</button>
+        <button class="ofensiva-day-btn" data-days="21">21 dias</button>
+        <button class="ofensiva-day-btn" data-days="30">30 dias</button>
+        <button class="ofensiva-day-btn" data-days="60">60 dias</button>
+        <button class="ofensiva-day-btn" data-days="90">90 dias</button>
+      </div>
+      <div class="ofensiva-custom-row">
+        <input type="number" id="ofensivaCustomDays" placeholder="Ou digite o número de dias..." min="1" max="365">
+        <button class="btn-sm-save" id="btnStartOfensiva">⚔️ ATACAR</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+  document.getElementById('btnCloseOfensiva').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+
+  modal.querySelectorAll('.ofensiva-day-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modal.querySelectorAll('.ofensiva-day-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      document.getElementById('ofensivaCustomDays').value = '';
+      document.getElementById('ofensivaCustomDays').dataset.selected = btn.dataset.days;
+    });
+  });
+
+  document.getElementById('btnStartOfensiva').addEventListener('click', async () => {
+    const inp = document.getElementById('ofensivaCustomDays');
+    const days = parseInt(inp.value) || parseInt(inp.dataset.selected);
+    if (!days || days < 1) { showToast('Escolha o número de dias', 'error'); return; }
+    const r = await fetch('/api/ofensiva', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days })
+    });
+    if (r.ok) {
+      const d = await r.json();
+      globalOfensiva = d.ofensiva;
+      globalOfensivaDaysLeft = d.daysLeft;
+      renderOfensivaBanner();
+      renderGoals();
+      close();
+      showToast(`⚔️ OFENSIVA DE ${days} DIAS INICIADA!`, 'fire');
+    }
+  });
+}
+
+async function loadStats() {
+  try {
+    const s = await (await fetch('/api/stats')).json();
+    document.getElementById('statGoals').textContent = s.totalGoals;
+    document.getElementById('statToday').textContent = s.checkedToday;
+    document.getElementById('statAvg').textContent = s.avgStreak;
+  } catch(e) {}
+}
+
+// ---- Quick check-in (from card) ----
+async function quickCheckin(id) {
+  const r = await fetch(`/api/goals/${id}/checkin`, { method:'POST' });
+  const d = await r.json();
+  if (r.ok) {
+    const g = goals.find(g => g.id === id);
+    if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
+    renderGoals(); loadStats();
+    showCelebration(d.streak, false, id, today());
+    if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
+  } else { showToast(d.error, 'error'); }
+}
+
+// ===== DETAIL MODAL =====
+async function openDetail(id) {
+  const r = await fetch(`/api/goals/${id}`);
+  const goal = await r.json();
+  currentDetailGoal = goal;
+  populateDetail(goal);
+  document.getElementById('detailOverlay').classList.add('active');
+}
+
+function populateDetail(goal) {
+  const s = goal.streak || 0;
+  const m = catMeta[goal.category] || catMeta.outro;
+  document.getElementById('detailFlame').innerHTML = categoryIcon(goal.category, s, 64, goal.customIcon);
+  document.getElementById('detailCategory').textContent = goal.customCategory || m.label;
+  document.getElementById('detailCategory').style.color = m.color;
+  document.getElementById('detailTitle').textContent = goal.title;
+  document.getElementById('detailWhy').textContent = `"${goal.why}"`;
+
+  // Stats
+  document.getElementById('dStreak').textContent = s;
+  document.getElementById('dRecord').textContent = goal.longestStreak || 0;
+  document.getElementById('dTotal').textContent = goal.checkIns?.length || 0;
+  document.getElementById('dRate').textContent = completionRate(goal.checkIns, 30) + '%';
+
+  // Section title
+  const catMap = { saude:'Treinos', estudos:'Disciplinas', carreira:'Projetos', financas:'Categorias', habito:'Tarefas', outro:'Itens' };
+  document.getElementById('subSectionTitle').textContent = catMap[goal.category] || 'Subcategorias';
+
+  // Prazo da categoria no detalhe
+  const dlHidden = document.getElementById('goalDeadlineDetail');
+  const dlBtn = document.getElementById('goalDeadlineDetailBtn');
+  const dlClr = document.getElementById('goalDeadlineDetailClear');
+  if (dlHidden) dlHidden.value = goal.deadline || '';
+  if (dlBtn) { dlBtn.textContent = goal.deadline ? formatCalDate(goal.deadline) : 'Selecionar data'; dlBtn.classList.toggle('datepicker-btn-active', !!goal.deadline); }
+  if (dlClr) dlClr.style.display = goal.deadline ? 'inline-flex' : 'none';
+  // botão salvar agora fica dentro do calendário
+
+  // Gráficos no popup
+  const sb = document.getElementById('dcStreakBar');
+  if (sb) sb.innerHTML = streakBar(s, goal.longestStreak || 0);
+  const hm28 = document.getElementById('dcHeatmap28');
+  if (hm28) hm28.innerHTML = miniHeatmap28(goal.checkIns);
+  const sp = document.getElementById('dcSparkline');
+  if (sp) sp.innerHTML = sparkline4w(goal.checkIns);
+
+  // Heatmap com janela definida pelo prazo da meta
+  renderHeatmap365(goal.checkIns, goal.notes || {}, goal.createdAt, goal.deadline);
+  renderBadges(goal.badges || []);
+
+  // Weekly chart
+  renderWeeklyChart(goal.checkIns);
+
+  // Subcategories
+  renderSubs(goal);
+
+  // Main check-in button
+  const btn = document.getElementById('btnMainCheckin');
+  const hasSubs = (goal.subcategories || []).length > 0;
+  if (hasSubs) {
+    const doneCount = (goal.subcategories || []).filter(s => s.checkedInToday).length;
+    const total = goal.subcategories.length;
+    btn.textContent = doneCount === total
+      ? `✏ Tudo feito hoje! (${doneCount}/${total})`
+      : `📓 ${doneCount}/${total} subcategorias feitas`;
+    btn.disabled = true;
+    btn.title = 'Marque cada subcategoria individualmente';
+  } else if (goal.checkedInToday) {
+    btn.textContent = '✏ Feito hoje!';
+    btn.disabled = true;
+    btn.title = '';
+  } else {
+    btn.textContent = '🔥 Feito';
+    btn.disabled = false;
+    btn.title = '';
+  }
+
+  // Delete goal button (re-add it fresh)
+  let del = document.getElementById('btnDeleteGoalInDetail');
+  if (!del) {
+    del = document.createElement('button');
+    del.id = 'btnDeleteGoalInDetail';
+    del.className = 'btn-delete-goal';
+    del.textContent = 'Desistir';
+    document.querySelector('.detail-checkin').appendChild(del);
+  }
+  del.onclick = () => {
+    document.getElementById('detailOverlay').classList.remove('active');
+    confirmDelete(goal.id, goal.title, goal.streak || 0);
+  };
+}
+
+// ---- Heatmap dinâmico ----
+function renderHeatmap365(checkIns, notes, createdAt, deadline) {
+  const set = new Set(checkIns || []);
+  const todayStr = today();
+  const wrap = document.getElementById('heatmap365');
+  if (!wrap) return;
+
+  // Define janela: início = criação da meta (ou 365d atrás), fim = prazo ou hoje
+  const hasPrazo = deadline && deadline >= todayStr;
+  const end = hasPrazo ? new Date(deadline) : new Date(todayStr);
+  const start = createdAt ? new Date(createdAt) : (() => { const d = new Date(todayStr); d.setDate(d.getDate() - 364); return d; })();
+
+  // Update label
+  const lbl = document.getElementById('heatmapLabel');
+  if (lbl) {
+    if (hasPrazo) {
+      const totalDays = Math.round((end - new Date(createdAt || todayStr)) / 86400000) + 1;
+      lbl.textContent = `${totalDays} dias até o prazo`;
+    } else {
+      lbl.textContent = 'Último ano';
+    }
+  }
+
+  // Align start to Sunday
+  start.setDate(start.getDate() - start.getDay());
+
+  const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const days = ['D','S','T','Q','Q','S','S'];
+
+  // Build columns (weeks)
+  const weeks = [];
+  let cur = new Date(start);
+  while (cur <= end) {
+    const week = [];
+    for (let d = 0; d < 7; d++) {
+      week.push(new Date(cur));
+      cur.setDate(cur.getDate() + 1);
+    }
+    weeks.push(week);
+  }
+
+  // Month labels
+  let monthHtml = '<div class="hm365-months">';
+  let lastMonth = -1;
+  weeks.forEach((week, wi) => {
+    const m = week[0].getMonth();
+    if (m !== lastMonth) {
+      monthHtml += `<span class="hm365-month" style="left:${wi * 14}px">${MONTHS[m]}</span>`;
+      lastMonth = m;
+    }
+  });
+  monthHtml += '</div>';
+
+  // Grid
+  let gridHtml = '<div class="hm365-grid">';
+  weeks.forEach(week => {
+    gridHtml += '<div class="hm365-col">';
+    week.forEach(day => {
+      const ds = day.toISOString().split('T')[0];
+      const isFuture = ds > todayStr;
+      const done = set.has(ds);
+      const note = notes?.[ds];
+      let cls = isFuture ? 'hm-future' : done ? 'hm-done' : 'hm-empty';
+      const title = `${ds}${done ? ' ✏' : ''}${note ? ' — '+note : ''}`;
+      gridHtml += `<div class="hm365-cell ${cls}" title="${title}"></div>`;
+    });
+    gridHtml += '</div>';
+  });
+  gridHtml += '</div>';
+
+  wrap.innerHTML = monthHtml + gridHtml;
+}
+
+// ---- Badges ----
+const BADGE_META = {
+  first:    { label: '🌿 Primeira Chama', desc: 'Primeiro check-in feito!' },
+  streak7:  { label: '🔥 7 Dias de Fogo', desc: '7 dias seguidos!' },
+  streak30: { label: '⚔️ Mês Imparável',   desc: '30 dias seguidos!' },
+  streak100:{ label: '💎 Centenário',      desc: '100 dias seguidos!' },
+  streak365:{ label: '🌟 Um Ano de Fogo',  desc: '365 dias seguidos!' },
+  total50:  { label: '🎯 50 Check-ins',    desc: '50 check-ins totais!' },
+  total100: { label: '🏆 Veterano',        desc: '100 check-ins totais!' },
+};
+
+function renderBadges(badges) {
+  const row = document.getElementById('badgesRow');
+  if (!row) return;
+  if (!badges.length) { row.innerHTML = ''; return; }
+  row.innerHTML = badges.map(id => {
+    const b = BADGE_META[id];
+    if (!b) return '';
+    return `<div class="badge-chip" title="${b.desc}">${b.label}</div>`;
+  }).join('');
+}
+
+function showBadge(badge) {
+  const existing = document.getElementById('badgePopup');
+  if (existing) existing.remove();
+  const el = document.createElement('div');
+  el.id = 'badgePopup';
+  el.className = 'badge-popup';
+  el.innerHTML = `
+    <div class="badge-popup-inner">
+      <div class="badge-popup-title">🏋 Conquista Desbloqueada!</div>
+      <div class="badge-popup-label">${badge.label}</div>
+      <div class="badge-popup-desc">${badge.desc}</div>
+    </div>`;
+  document.body.appendChild(el);
+  setTimeout(() => { el.style.animation = 'badgeOut .4s ease forwards'; setTimeout(() => el.remove(), 400); }, 4000);
+}
+
+// ---- Note prompt ----
+let _noteGoalId = null, _noteDate = null, _noteTimer = null;
+
+function showNotePrompt(goalId, date) {
+  _noteGoalId = goalId; _noteDate = date;
+  const p = document.getElementById('notePrompt');
+  const inp = document.getElementById('noteInput');
+  if (!p) return;
+  inp.value = '';
+  p.style.display = 'flex';
+  inp.focus();
+  clearTimeout(_noteTimer);
+  _noteTimer = setTimeout(hideNotePrompt, 12000);
+}
+
+function hideNotePrompt() {
+  const p = document.getElementById('notePrompt');
+  if (p) p.style.display = 'none';
+  _noteGoalId = null; _noteDate = null;
+}
+
+document.getElementById('btnSkipNote').addEventListener('click', hideNotePrompt);
+document.getElementById('btnSaveNote').addEventListener('click', async () => {
+  const note = document.getElementById('noteInput').value.trim();
+  if (!note || !_noteGoalId) { hideNotePrompt(); return; }
+  await fetch(`/api/goals/${_noteGoalId}/note`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ date: _noteDate, note })
+  });
+  hideNotePrompt();
+  showToast('🔥 Nota salva!', 'success');
+  // Refresh detail if open
+  if (currentDetailGoal?.id === _noteGoalId) {
+    const r = await fetch(`/api/goals/${_noteGoalId}`);
+    if (r.ok) { currentDetailGoal = await r.json(); renderHeatmap365(currentDetailGoal.checkIns, currentDetailGoal.notes, currentDetailGoal.createdAt, currentDetailGoal.deadline); }
+  }
+});
+
+// ---- Share goal card ----
+function shareGoal(goal) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800; canvas.height = 420;
+  const ctx = canvas.getContext('2d');
+  const s = goal.streak || 0;
+  const rate = completionRate(goal.checkIns, 30);
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  bg.addColorStop(0, '#0a0a0f'); bg.addColorStop(1, '#1a0a00');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Fire border
+  ctx.strokeStyle = '#ff6b00'; ctx.lineWidth = 3;
+  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+  // IGNITE watermark
+  ctx.font = 'bold 100px Inter, sans-serif';
+  ctx.fillStyle = 'rgba(255,107,0,0.07)';
+  ctx.textAlign = 'right'; ctx.fillText('IGNITE', canvas.width - 20, canvas.height - 20);
+
+  // Goal title
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 36px Inter, sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(goal.title.length > 32 ? goal.title.slice(0, 32) + '↻' : goal.title, 40, 70);
+
+  // Category
+  ctx.font = '18px Inter, sans-serif';
+  ctx.fillStyle = '#ff9500';
+  ctx.fillText((goal.customCategory || goal.category).toUpperCase(), 40, 105);
+
+  // Stats
+  const stats = [
+    { label: 'Streak atual', val: `${s} dias` },
+    { label: 'Recorde',      val: `${goal.longestStreak || 0} dias` },
+    { label: 'Taxa 30d',     val: `${rate}%` },
+    { label: 'Total',        val: `${goal.checkIns?.length || 0} dias` },
+  ];
+  stats.forEach((st, i) => {
+    const x = 40 + i * 185;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.roundRect(x, 130, 170, 90, 10); ctx.fill();
+    ctx.font = 'bold 32px Inter, sans-serif'; ctx.fillStyle = '#ff6b00';
+    ctx.textAlign = 'center'; ctx.fillText(st.val, x + 85, 178);
+    ctx.font = '13px Inter, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillText(st.label, x + 85, 205);
+  });
+  ctx.textAlign = 'left';
+
+  // Mini heatmap (last 60 days, 10 cols ■ 6 rows)
+  const set = new Set(goal.checkIns || []);
+  const todayStr = today();
+  const last60 = Array.from({length:60}, (_,i) => dateMinusDays(59-i));
+  for (let i = 0; i < 60; i++) {
+    const d = last60[i];
+    const col = i % 10, row = Math.floor(i / 10);
+    const done = set.has(d) && d <= todayStr;
+    ctx.fillStyle = done ? '#ff6b00' : 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.roundRect(40 + col * 26, 250 + row * 24, 20, 18, 3); ctx.fill();
+  }
+
+  // Motivation
+  if (goal.why) {
+    ctx.font = 'italic 15px Inter, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    const why = `"${goal.why.length > 80 ? goal.why.slice(0,80)+'↻' : goal.why}"`;
+    ctx.fillText(why, 40, 410);
+  }
+
+  // Brand
+  ctx.font = 'bold 15px Inter, sans-serif'; ctx.fillStyle = '#ff6b00';
+  ctx.textAlign = 'right'; ctx.fillText('🔥 IGNITE', canvas.width - 40, 410);
+
+  // Download
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = `ignite-${goal.title.replace(/\s+/g,'-').toLowerCase()}.png`;
+  a.click();
+  showToast('🔥 Card salvo!', 'fire');
+}
+
+// ---- Weekly chart ----
+function renderWeeklyChart(checkIns) {
+  if (detailChart) { detailChart.destroy(); detailChart = null; }
+  const set = new Set(checkIns || []);
+  const days56 = last56Days();
+  // 8 weeks
+  const weeks = [];
+  const labels = [];
+  for (let w = 0; w < 8; w++) {
+    const slice = days56.slice(w*7, w*7+7);
+    weeks.push(slice.filter(d => set.has(d)).length);
+    labels.push(`S${w+1}`);
+  }
+  const ctx = document.getElementById('chartWeekly');
+  if (!ctx) return;
+  ctx.style.display = '';
+  detailChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: weeks,
+        backgroundColor: weeks.map((v,i) => i === 7 ? 'rgba(255,107,0,0.9)' : 'rgba(255,107,0,0.4)'),
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw} dias` } } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#5a5a70', font: { size: 10 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#5a5a70', font: { size: 10 }, stepSize: 1 }, min: 0, max: 7 }
+      }
+    }
+  });
+}
+
+// ---- Sub mini chart (7 bars) ----
+function subMini7(checkIns) {
+  const set = new Set(checkIns || []);
+  const days = last7();
+  return `<div class="sub-chart-row">` + days.map((d,i) => {
+    const done = set.has(d);
+    const h = done ? 24 : 4;
+    const color = done ? (i===6 ? '#ff6b00' : 'rgba(255,107,0,0.5)') : 'rgba(255,255,255,0.06)';
+    return `<div class="sub-bar" style="height:${h}px;background:${color}"></div>`;
+  }).join('') + `</div>`;
+}
+
+// ---- Timer system ----
+const _timers = {}; // key ↑ { remaining, interval, goalId, subId, label }
+
+function timerKey(goalId, subId) { return subId ? `${goalId}:${subId}` : goalId; }
+
+function openTimer(goalId, subId, label, anchorEl) {
+  const key = timerKey(goalId, subId);
+  document.querySelectorAll('.timer-popup').forEach(p => p.remove());
+
+  const existing = _timers[key];
+  const presets = [5,10,15,20,25,30,45,60];
+  let selectedMin = existing ? Math.round(existing.remaining / 60) : null;
+
+  const popup = document.createElement('div');
+  popup.className = 'timer-popup';
+
+  function buildHTML() {
+    if (existing) {
+      const r = _timers[key]?.remaining ?? existing.remaining;
+      const mm = Math.floor(r / 60).toString().padStart(2,'0');
+      const ss = (r % 60).toString().padStart(2,'0');
+      return `
+        <div class="tp-label">⏱ ${label}</div>
+        <div class="tp-running" id="tp-display-${key}">${mm}:${ss}</div>
+        <div class="tp-actions">
+          <button class="tp-btn tp-stop" data-action="stop">■ Parar</button>
+          <button class="tp-btn tp-restart" data-action="restart">↻ Reiniciar</button>
+        </div>`;
+    }
+    return `
+      <div class="tp-label">Temporizador · ${label}</div>
+      <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p?' tp-preset-active':''}" data-min="${p}">${p}min</button>`).join('')}</div>
+      <div class="tp-custom-row">
+        <input class="tp-custom-input" id="tp-custom-${key}" type="number" min="1" max="180" placeholder="ou digite (min)" value="${selectedMin||''}">
+        <button class="tp-start">■ Iniciar</button>
+      </div>`;
+  }
+
+  popup.innerHTML = buildHTML();
+  document.body.appendChild(popup);
+
+  // Posiciona: sempre visível na tela
+  const rect = anchorEl.getBoundingClientRect();
+  popup.style.position = 'fixed';
+  const popW = 230;
+  let left = rect.left;
+  if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
+  if (left < 8) left = 8;
+  let top = rect.bottom + 6;
+  if (top + 240 > window.innerHeight) top = rect.top - 240;
+  popup.style.left = left + 'px';
+  popup.style.top = top + 'px';
+
+  function attachEvents() {
+    // Presets — clique seleciona E já inicia
+    popup.querySelectorAll('.tp-preset').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        selectedMin = parseInt(b.dataset.min);
+        startTimer(key, goalId, subId, label, selectedMin * 60);
+        popup.remove();
+      });
+    });
+
+    // Iniciar com input personalizado
+    popup.querySelector('.tp-start')?.addEventListener('click', e => {
+      e.stopPropagation();
+      const inp = popup.querySelector(`#tp-custom-${key}`);
+      const mins = parseInt(inp?.value) || selectedMin || 25;
+      startTimer(key, goalId, subId, label, mins * 60);
+      popup.remove();
+    });
+
+    // Parar
+    popup.querySelector('[data-action="stop"]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      stopTimer(key);
+      popup.remove();
+    });
+
+    // Reiniciar — reinicia com o mesmo tempo original
+    popup.querySelector('[data-action="restart"]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      const orig = _timers[key]?.original || existing?.original || 25 * 60;
+      stopTimer(key);
+      startTimer(key, goalId, subId, label, orig);
+      popup.remove();
+    });
+  }
+
+  attachEvents();
+
+  // Fecha ao clicar fora
+  setTimeout(() => {
+    function outsideClick(e) {
+      if (!popup.isConnected) return;
+      if (!popup.contains(e.target) && e.target !== anchorEl) {
+        popup.remove();
+        document.removeEventListener('click', outsideClick, true);
+      }
+    }
+    document.addEventListener('click', outsideClick, true);
+  }, 100);
+}
+
+function startTimer(key, goalId, subId, label, seconds) {
+  if (_timers[key]) stopTimer(key);
+  _timers[key] = { remaining: seconds, original: seconds, goalId, subId, label };
+
+  // Atualiza o botão do card
+  updateTimerBtn(key, seconds);
+
+  _timers[key].interval = setInterval(() => {
+    _timers[key].remaining--;
+    updateTimerBtn(key, _timers[key].remaining);
+    // Atualiza popup se aberto
+    const disp = document.getElementById(`tp-display-${key}`);
+    if (disp) {
+      const r = _timers[key].remaining;
+      disp.textContent = `${Math.floor(r/60).toString().padStart(2,'0')}:${(r%60).toString().padStart(2,'0')}`;
+    }
+    if (_timers[key].remaining <= 0) {
+      stopTimer(key);
+      showTimerDone(label);
+    }
+  }, 1000);
+}
+
+function stopTimer(key) {
+  if (!_timers[key]) return;
+  clearInterval(_timers[key].interval);
+  delete _timers[key];
+  updateTimerBtn(key, null);
+}
+
+function updateTimerBtn(key, remaining) {
+  document.querySelectorAll(`[data-timerkey="${key}"]`).forEach(btn => {
+    if (remaining === null) {
+      btn.textContent = '⏱️';
+      btn.classList.remove('timer-running');
+    } else {
+      const m = Math.floor(remaining / 60).toString().padStart(2,'0');
+      const s = (remaining % 60).toString().padStart(2,'0');
+      btn.textContent = `${m}:${s}`;
+      btn.classList.add('timer-running');
+    }
+  });
+}
+
+function showTimerDone(label) {
+  if (Notification?.permission === 'granted') {
+    new Notification('⏰ IGNITE', { body: `Tempo concluído: ${label}`, icon: '/ignite-mascot.png' });
+  }
+  const toast = document.createElement('div');
+  toast.className = 'timer-done-toast';
+  toast.innerHTML = `<span>⏰</span> <span>Tempo concluído! <b>${label}</b></span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
+  // Pede permissão de notificação se ainda não pediu
+  if (Notification?.permission === 'default') Notification.requestPermission();
+}
+
+// ---- Render subs ----
+function renderSubs(goal) {
+  const grid = document.getElementById('subGrid');
+  const empty = document.getElementById('subEmpty');
+  const subs = goal.subcategories || [];
+  if (subs.length === 0) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = subs.map(s => {
+    const streak = s.streak || 0;
+    const done = s.checkedInToday;
+    const tkey = timerKey(goal.id, s.id);
+    const timer = _timers[tkey];
+    const timerLabel = timer
+      ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}`
+      : '⏱️';
+    return `<div class="sub-card ${done?'sub-done':''}" data-subid="${s.id}">
+      <div class="sub-card-top">
+        <span class="sub-card-icon">${s.icon}</span>
+        <span class="sub-card-name">${esc(s.name)}</span>
+        ${s.duration ? `<span class="sub-duration-pill">⏱️${s.duration}</span>` : ''}
+        <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">${timerLabel}</button>
+        <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✨️</button>
+        <button class="sub-card-del" data-subid="${s.id}" title="Remover">✏</button>
+      </div>
+      <div class="sub-card-stats">
+        <div class="sub-mini-stat">
+          <div class="sub-mini-num ${streak===0?'dead':''}">${streak}</div>
+          <div class="sub-mini-label">streak</div>
+        </div>
+        <div class="sub-mini-stat">
+          <div class="sub-mini-num ${(s.longestStreak||0)===0?'dead':''}">${s.longestStreak||0}</div>
+          <div class="sub-mini-label">recorde</div>
+        </div>
+        <div class="sub-mini-stat">
+          <div class="sub-mini-num">${s.checkIns?.length||0}</div>
+          <div class="sub-mini-label">total</div>
+        </div>
+      </div>
+      ${subMini7(s.checkIns)}
+      <button class="btn-sub-checkin" data-subid="${s.id}" ${done?'disabled':''}>
+        ${done ? '✏ Feito hoje!' : '🔥 Feito'}
+      </button>
+    </div>`;
+  }).join('');
+
+  // Sub check-in events
+  grid.querySelectorAll('.btn-sub-checkin:not(:disabled)').forEach(b => b.addEventListener('click', () => subCheckin(goal.id, b.dataset.subid)));
+  grid.querySelectorAll('.sub-card-edit').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); editSub(goal.id, b.dataset.subid); }));
+  grid.querySelectorAll('.sub-card-del').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteSub(goal.id, b.dataset.subid); }));
+  grid.querySelectorAll('.sub-timer-btn').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    openTimer(b.dataset.goalid, b.dataset.subid, b.dataset.label, b);
+  }));
+  grid.querySelectorAll('.sub-card').forEach(card => card.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    const sub = (goal.subcategories || []).find(s => s.id === card.dataset.subid);
+    if (sub) openSubDetail(goal, sub);
+  }));
+}
+
+// ---- Sub detail modal ----
+let _sdGoal = null, _sdSub = null;
+function openSubDetail(goal, sub) {
+  _sdGoal = goal; _sdSub = sub;
+  document.getElementById('subDetailTitle').textContent = `${sub.icon} ${sub.name}`;
+  document.getElementById('sdStreak').textContent = sub.streak || 0;
+  document.getElementById('sdRecord').textContent = sub.longestStreak || 0;
+  document.getElementById('sdTotal').textContent = sub.checkIns?.length || 0;
+  const sdHidden = document.getElementById('sdDeadline');
+  const sdBtn = document.getElementById('sdDeadlineBtn');
+  const sdClr = document.getElementById('sdDeadlineClear');
+  if (sdHidden) sdHidden.value = sub.deadline || '';
+  if (sdBtn) { sdBtn.textContent = sub.deadline ? formatCalDate(sub.deadline) : 'Selecionar data'; sdBtn.classList.toggle('datepicker-btn-active', !!sub.deadline); }
+  if (sdClr) sdClr.style.display = sub.deadline ? 'inline-flex' : 'none';
+  renderSubHeatmap(sub);
+  document.getElementById('subDetailOverlay').classList.add('active');
+}
+function renderSubHeatmap(sub) {
+  const wrap = document.getElementById('sdHeatmap');
+  const lbl = document.getElementById('sdHeatmapLabel');
+  const todayStr = today();
+  const set = new Set(sub.checkIns || []);
+  const hasPrazo = sub.deadline && sub.deadline >= todayStr;
+  const end = hasPrazo ? new Date(sub.deadline) : new Date(todayStr);
+  const start = sub.createdAt ? new Date(sub.createdAt) : (() => { const d = new Date(todayStr); d.setDate(d.getDate() - 89); return d; })();
+  if (lbl) {
+    if (hasPrazo) {
+      const totalDays = Math.round((end - start) / 86400000) + 1;
+      lbl.textContent = `${totalDays} dias até o prazo`;
+    } else {
+      lbl.textContent = 'Últimos 90 dias';
+    }
+  }
+  start.setDate(start.getDate() - start.getDay());
+  const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const weeks = [];
+  let cur = new Date(start);
+  while (cur <= end) {
+    const week = [];
+    for (let d = 0; d < 7; d++) { week.push(new Date(cur)); cur.setDate(cur.getDate() + 1); }
+    weeks.push(week);
+  }
+  let monthHtml = '<div class="hm365-months">';
+  let lastMonth = -1;
+  weeks.forEach((week, wi) => {
+    const m = week[0].getMonth();
+    if (m !== lastMonth) { monthHtml += `<span class="hm365-month" style="left:${wi*14}px">${MONTHS[m]}</span>`; lastMonth = m; }
+  });
+  monthHtml += '</div>';
+  let gridHtml = '<div class="hm365-grid">';
+  weeks.forEach(week => {
+    gridHtml += '<div class="hm365-col">';
+    week.forEach(day => {
+      const ds = day.toISOString().split('T')[0];
+      const isFuture = ds > todayStr;
+      const done = set.has(ds);
+      let cls = isFuture ? 'hm-future' : done ? 'hm-done' : 'hm-empty';
+      gridHtml += `<div class="hm365-cell ${cls}" title="${ds}${done?' ✏':''}"></div>`;
+    });
+    gridHtml += '</div>';
+  });
+  gridHtml += '</div>';
+  wrap.innerHTML = monthHtml + gridHtml;
+}
+document.getElementById('btnCloseSubDetail').addEventListener('click', () => document.getElementById('subDetailOverlay').classList.remove('active'));
+document.getElementById('subDetailOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('active'); });
+document.getElementById('btnSaveSdDeadline').addEventListener('click', async () => {
+  if (!_sdGoal || !_sdSub) return;
+  const dl = document.getElementById('sdDeadline').value;
+  const r = await fetch(`/api/goals/${_sdGoal.id}/subcategories/${_sdSub.id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ deadline: dl || null }) });
+  if (r.ok) {
+    const updated = await r.json();
+    _sdSub = { ..._sdSub, deadline: dl || null };
+    const goal = await (await fetch(`/api/goals/${_sdGoal.id}`)).json();
+    currentDetailGoal = goal;
+    renderSubs(goal);
+    renderSubHeatmap(_sdSub);
+    showToast(dl ? `Prazo definido: ${dl}` : 'Prazo removido.', 'success');
+  }
+});
+document.getElementById('btnClearSdDeadline').addEventListener('click', () => {
+  document.getElementById('sdDeadline').value = '';
+  document.getElementById('btnSaveSdDeadline').click();
+});
+
+// ---- Sub check-in ----
+async function subCheckin(goalId, subId) {
+  const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}/checkin`, { method:'POST' });
+  const d = await r.json();
+  if (r.ok) {
+    const gr = await fetch(`/api/goals/${goalId}`);
+    const goal = await gr.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === goalId);
+    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+    populateDetail(goal);
+    loadStats();
+
+    // Check if ALL subcategories are done today ↑ celebrate with parent streak
+    const allDone = goal.subcategories.length > 0 &&
+      goal.subcategories.every(s => s.checkedInToday);
+
+    if (allDone) {
+      setTimeout(() => showCelebration(d.parentStreak || goal.streak || d.streak, true, goalId, today()), 400);
+    } else {
+      showCelebration(d.streak, false, goalId, today());
+    }
+    if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
+  } else { showToast(d.error, 'error'); }
+}
+
+// ---- Delete sub ----
+async function deleteSub(goalId, subId) {
+  if (!confirm('Remover esta subcategoria?')) return;
+  const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}`, { method:'DELETE' });
+  if (r.ok) {
+    const gr = await fetch(`/api/goals/${goalId}`);
+    const goal = await gr.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === goalId);
+    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+    renderSubs(goal);
+    showToast('Subcategoria removida.', 'error');
+  }
+}
+
+// ---- Edit panel (header) ----
+const ICON_OPTIONS = {
+  saude: [
+    '🏋️','🏃','🚴','🤸','🧘','🏊','🥊','⚔️','🎯','🏆',
+    '💪','🦵','🫀','🫁','🧠','💉','🩺','🩹','🏥','💊',
+    '🌿','🥗','🥦','🥑','🍎','🥝','🍇','💧','☕','🧃',
+    '🛌','😴','🌙','⭐','🌟','🔥','✨','🏅','🥇','🎖️',
+    '🌅','🌄','🌞','☀️','🏖️','🧘','🌊','🏔️','🌈','🍃',
+  ],
+  estudos: [
+    '📚','📖','📝','✏️','🖊️','📐','📏','🔬','🔭','🎓',
+    '🏫','🧮','💻','🖥️','📱','📊','📈','📉','📋','📌',
+    '📎','🗂️','🗒️','📰','📄','📃','🗺️','🌍','🔎','🧪',
+    '⚗️','🧫','🧲','⚙️','🔧','🔩','🛠️','🏛️','🎵','🎶',
+    '🎼','🎹','🎸','🎺','🎻','🎲','🎮','🕹️','🧩','🏆',
+  ],
+  carreira: [
+    '🚀','💼','👔','🏢','⭐','🌟','🏆','🥇','🎯','💡',
+    '🔑','🗝️','🤝','👥','📊','📈','💰','💳','🏦','📧',
+    '📱','💻','🌐','🔗','🔒','🔐','⚡','⚙️','🔧','🛠️',
+    '🏅','🎖️','🏵️','🎗️','👑','🎪','🎬','🎤','📸','🎥',
+    '🌍','🏗️','📋','📌','✍️','🖊️','📄','📂','🗂️','🔎',
+  ],
+  financas: [
+    '💰','💵','💶','💷','💴','💳','🏦','🏧','💹','📊',
+    '📈','📉','💱','💲','🤑','🛒','🛍️','🏪','🏬','⚖️',
+    '📋','📄','🗒️','🔖','🏠','🏡','🏘️','🚗','✈️','🛳️',
+    '💎','💍','👑','🎁','🎀','🎊','🎉','🏆','🥇','🌟',
+    '⭐','🔑','🗝️','🔐','🔒','💡','🌱','🌿','🌲','🏅',
+  ],
+  habito: [
+    '⚔️','⏰','⏱️','⌚','📅','📆','🗓️','✅','☑️','🎯',
+    '💪','🧘','🌅','🌄','🌞','🌙','☀️','🌿','🌱','🌸',
+    '🌺','🌻','🌼','💐','🍀','🌴','🌵','🎋','🎍','🍃',
+    '🍂','🍁','🍄','🌾','🌊','🏞️','🏔️','⛰️','🌋','🗻',
+    '🏕️','⛺','🌃','🌆','🌇','🌉','🌁','🌈','❄️','⭐',
+  ],
+  outro: [
+    '🎯','⭐','🌟','✨','🔥','💡','🎪','🎨','🎭','🎬',
+    '🎤','🎵','🎶','🎼','🎹','🎸','🎺','🎻','🎲','🎮',
+    '🕹️','🧩','🎃','🎄','🎆','🎇','🧨','🎊','🎉','🎈',
+    '🎀','🎁','🎗️','🛡️','⚔️','🗡️','🏹','🧲','🔮','🪄',
+    '🧿','🧸','🪅','🪆','🪁','🎎','🎏','🎐','🎑','🏆',
+  ],
+};
+
+const ALL_ICONS = [...new Set(Object.values(ICON_OPTIONS).flat())];
+
+let editingIcon = null;
+
+function buildIconPicker(containerEl, currentIcon, allIcons, onSelect) {
+  containerEl.innerHTML = allIcons.map(ic =>
+    `<button class="icon-opt ${ic === currentIcon ? 'selected' : ''}" data-icon="${ic}">${ic}</button>`
+  ).join('');
+  containerEl.querySelectorAll('.icon-opt').forEach(b => {
+    b.addEventListener('click', () => {
+      containerEl.querySelectorAll('.icon-opt').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected');
+      onSelect(b.dataset.icon);
+    });
+  });
+}
+
+function openEditPanel() {
+  if (!currentDetailGoal) return;
+  const panel = document.getElementById('editPanel');
+  document.getElementById('editTitleInput').value = currentDetailGoal.title;
+  document.getElementById('editWhyInput').value = currentDetailGoal.why;
+  document.getElementById('editDuration').value = currentDetailGoal.duration || '';
+  editingIcon = currentDetailGoal.customIcon || (catMeta[currentDetailGoal.category] || catMeta.outro).emoji;
+
+  // Mostra emoji atual no suggest
+  const suggest = document.getElementById('editEmojiSuggest');
+  if (suggest && editingIcon) { suggest.textContent = editingIcon; suggest.style.display = 'flex'; }
+
+  panel.style.display = 'block';
+  document.getElementById('editTitleInput').focus();
+}
+
+// Auto-emoji no campo de edição
+document.getElementById('editTitleInput').addEventListener('input', function() {
+  const emoji = detectEmoji(this.value);
+  const suggest = document.getElementById('editEmojiSuggest');
+  if (emoji) {
+    editingIcon = emoji;
+    suggest.textContent = emoji;
+    suggest.style.display = 'flex';
+  } else {
+    suggest.style.display = 'none';
+  }
+});
+
+function closeEditPanel() {
+  document.getElementById('editPanel').style.display = 'none';
+}
+
+document.getElementById('btnEditHeader').addEventListener('click', openEditPanel);
+document.getElementById('btnCancelEdit').addEventListener('click', closeEditPanel);
+
+document.getElementById('btnSaveEdit').addEventListener('click', async () => {
+  if (!currentDetailGoal) return;
+  const title = document.getElementById('editTitleInput').value.trim();
+  const why = document.getElementById('editWhyInput').value.trim();
+  if (!title) { showToast('Nome não pode ser vazio', 'error'); return; }
+
+  // Save custom icon to catMeta override per goal (store in goal object via custom field)
+  const body = { title, why, duration: document.getElementById('editDuration').value || null };
+  if (editingIcon) body.customIcon = editingIcon;
+
+  const r = await fetch(`/api/goals/${currentDetailGoal.id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  if (r.ok) {
+    const updated = await r.json();
+    currentDetailGoal = updated;
+    const idx = goals.findIndex(g => g.id === updated.id);
+    if (idx >= 0) { goals[idx] = updated; renderGoals(); }
+    populateDetail(updated);
+    closeEditPanel();
+    showToast('✏ Atualizado!', 'success');
+  } else { showToast('Erro ao salvar', 'error'); }
+});
+
+// ---- Edit subcategory ----
+function openSubEditModal(goalId, subId) {
+  const sub = currentDetailGoal?.subcategories?.find(s => s.id === subId);
+  if (!sub) return;
+
+  // Remove existing modal if any
+  document.getElementById('subEditModal')?.remove();
+
+  let selectedIcon = sub.icon;
+  const catIcons = ICON_OPTIONS[currentDetailGoal.category] || ICON_OPTIONS.outro;
+  const allIcons = [...new Set([...catIcons, ...ALL_ICONS])];
+
+  const modal = document.createElement('div');
+  modal.id = 'subEditModal';
+  modal.className = 'sub-edit-modal-overlay';
+  modal.innerHTML = `
+    <div class="sub-edit-modal">
+      <div class="sub-edit-header">
+        <span>Editar subcategoria</span>
+        <button class="btn-icon" id="btnCloseSubEdit">✏</button>
+      </div>
+      <div class="sub-edit-name-row">
+        <span class="sub-edit-preview" id="subEditPreview">${sub.icon}</span>
+        <input class="sub-edit-name-input" id="subEditName" type="text" value="${esc(sub.name)}" maxlength="40">
+      </div>
+      <div class="sub-edit-picker-label">Escolha um ícone</div>
+      <div class="sub-edit-icon-grid" id="subEditIconGrid"></div>
+      <div class="sub-edit-picker-label">Tempo por sessão</div>
+      <select id="subEditDuration" class="duration-select" style="margin:0 0 12px">
+        <option value="">Livre</option>
+        <option value="15min" ${sub.duration==='15min'?'selected':''}>⏱️ 15 minutos</option>
+        <option value="30min" ${sub.duration==='30min'?'selected':''}>⏱️ 30 minutos</option>
+        <option value="45min" ${sub.duration==='45min'?'selected':''}>⏱️ 45 minutos</option>
+        <option value="1h" ${sub.duration==='1h'?'selected':''}>⏱️ 1 hora</option>
+        <option value="1h30" ${sub.duration==='1h30'?'selected':''}>⏱️ 1h30</option>
+        <option value="2h" ${sub.duration==='2h'?'selected':''}>⏱️ 2 horas</option>
+        <option value="3h+" ${sub.duration==='3h+'?'selected':''}>⏱️ 3 horas ou mais</option>
+      </select>
+      <div class="sub-edit-actions">
+        <button class="btn-sm-cancel" id="btnCancelSubEdit">Cancelar</button>
+        <button class="btn-sm-save" id="btnSaveSubEdit">💪 Salvar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  buildIconPicker(
+    document.getElementById('subEditIconGrid'),
+    selectedIcon,
+    allIcons,
+    ic => {
+      selectedIcon = ic;
+      document.getElementById('subEditPreview').textContent = ic;
+    }
+  );
+
+  const close = () => modal.remove();
+  document.getElementById('btnCloseSubEdit').addEventListener('click', close);
+  document.getElementById('btnCancelSubEdit').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+
+  document.getElementById('btnSaveSubEdit').addEventListener('click', async () => {
+    const name = document.getElementById('subEditName').value.trim();
+    if (!name) { showToast('Nome não pode ser vazio', 'error'); return; }
+    const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, icon: selectedIcon, duration: document.getElementById('subEditDuration').value || null })
+    });
+    if (r.ok) {
+      sub.name = name; sub.icon = selectedIcon;
+      const gr = await fetch(`/api/goals/${goalId}`);
+      const goal = await gr.json();
+      currentDetailGoal = goal;
+      const idx = goals.findIndex(g => g.id === goalId);
+      if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+      renderSubs(goal);
+      close();
+      showToast('✏ Subcategoria atualizada!', 'success');
+    } else { showToast('Erro ao salvar', 'error'); }
+  });
+}
+
+async function editSub(goalId, subId) {
+  openSubEditModal(goalId, subId);
+}
+
+// ---- Add sub form ----
+document.getElementById('btnAddSub').addEventListener('click', () => {
+  const f = document.getElementById('addSubForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  if (f.style.display === 'block') document.getElementById('subName').focus();
+});
+document.getElementById('btnCancelSub').addEventListener('click', () => {
+  document.getElementById('addSubForm').style.display = 'none';
+  document.getElementById('subName').value = '';
+  _subIconVal = '📒';
+  const btn = document.getElementById('subIconBtn');
+  if (btn) btn.textContent = '📒';
+});
+document.getElementById('btnSaveSub').addEventListener('click', async () => {
+  const name = document.getElementById('subName').value.trim();
+  const icon = document.getElementById('subIcon').value;
+  if (!name || !currentDetailGoal) return;
+  const duration = document.getElementById('subDuration').value;
+  const r = await fetch(`/api/goals/${currentDetailGoal.id}/subcategories`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, icon, duration: duration || null })
+  });
+  const sub = await r.json();
+  if (r.ok) {
+    const gr = await fetch(`/api/goals/${currentDetailGoal.id}`);
+    const goal = await gr.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === currentDetailGoal.id);
+    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+    renderSubs(goal);
+    document.getElementById('addSubForm').style.display = 'none';
+    document.getElementById('subName').value = '';
+    showToast(`${icon} "${name}" adicionado!`, 'fire');
+  } else { showToast(sub.error, 'error'); }
+});
+document.getElementById('subName').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btnSaveSub').click(); });
+
+// ---- Main check-in in detail ----
+document.getElementById('btnMainCheckin').addEventListener('click', async () => {
+  if (!currentDetailGoal) return;
+  const r = await fetch(`/api/goals/${currentDetailGoal.id}/checkin`, { method:'POST' });
+  const d = await r.json();
+  if (r.ok) {
+    const gr = await fetch(`/api/goals/${currentDetailGoal.id}`);
+    const goal = await gr.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === goal.id);
+    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+    populateDetail(goal);
+    loadStats();
+    showCelebration(d.streak, false, currentDetailGoal.id, today());
+    if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
+  } else { showToast(d.error, 'error'); }
+});
+
+// ---- Close detail ----
+document.getElementById('btnCloseDetail').addEventListener('click', () => { document.getElementById('detailOverlay').classList.remove('active'); });
+document.getElementById('detailOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) document.getElementById('detailOverlay').classList.remove('active'); });
+document.getElementById('btnShareGoal').addEventListener('click', () => { if (currentDetailGoal) shareGoal(currentDetailGoal); });
+
+// ---- Create modal state ----
+let createSelectedIcon = null;
+let pendingSubs = []; // [{name, icon, duration}]
+
+function initCreateModal() {
+  createSelectedIcon = null;
+  pendingSubs = [];
+  _pendingSubIcon = '📒';
+  _goalEmojiCurrent = null;
+  document.getElementById('pendingSubsList').innerHTML = '';
+  document.getElementById('pendingSubName').value = '';
+  const psBtn = document.getElementById('pendingSubIconBtn');
+  if (psBtn) psBtn.textContent = '📒';
+  const suggest = document.getElementById('goalEmojiSuggest');
+  if (suggest) suggest.style.display = 'none';
+  refreshCreateIconGrid(null);
+}
+
+function refreshCreateIconGrid(cat) {
+  const catIcons = cat ? (ICON_OPTIONS[cat] || ICON_OPTIONS.outro) : ALL_ICONS.slice(0, 50);
+  const allForCat = cat ? [...new Set([...catIcons, ...ALL_ICONS])] : ALL_ICONS;
+  const preview = document.getElementById('createIconPreview');
+  if (!createSelectedIcon) {
+    createSelectedIcon = catIcons[0] || '🎯';
+    if (preview) preview.textContent = createSelectedIcon;
+  }
+  buildIconPicker(
+    document.getElementById('createIconGrid'),
+    createSelectedIcon,
+    allForCat.slice(0, 80),
+    ic => { createSelectedIcon = ic; if (preview) preview.textContent = ic; }
+  );
+}
+
+function renderPendingSubs() {
+  const list = document.getElementById('pendingSubsList');
+  if (!list) return;
+  list.innerHTML = pendingSubs.map((s, i) => `
+    <div class="pending-sub-chip">
+      <span>${s.icon}</span>
+      <span>${esc(s.name)}</span>
+      ${s.duration ? `<span class="pending-sub-dur">⏱️${s.duration}</span>` : ''}
+      <button type="button" class="pending-sub-remove" data-idx="${i}">✏</button>
+    </div>`).join('');
+  list.querySelectorAll('.pending-sub-remove').forEach(b =>
+    b.addEventListener('click', () => { pendingSubs.splice(+b.dataset.idx, 1); renderPendingSubs(); })
+  );
+}
+
+// Category change ↑ update icon grid (radios removidos, mantido para compat)
+document.querySelectorAll('input[name="category"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    if (radio.checked) {
+      createSelectedIcon = null;
+      refreshCreateIconGrid('outro');
+    }
+  });
+});
+
+// ---- Smart emoji detection ----
+const EMOJI_RULES = [
+  { e:'🏋️', k:['academia','gym','musculação','musculacao','supino','agachamento','deadlift','peso','halter','anilha','hipertrofia','peito','costas','ombro','bíceps','biceps','tríceps','triceps','perna','glúteo','gluteo','abdômen','abdomen','abs','treino a','treino b','treino c'] },
+  { e:'🏃', k:['corrida','correr','run','cardio','aeróbico','aerobico','sprint','maratona','trotando'] },
+  { e:'🚗', k:['ciclismo','bike','bicicleta','pedal','cycling'] },
+  { e:'🧘', k:['yoga','meditação','meditacao','meditar','pilates','alongamento','flexibilidade','respiração'] },
+  { e:'🏊', k:['natação','natacao','nadar','piscina','nado'] },
+  { e:'⚔️', k:['futebol','soccer','campo','chute','gol'] },
+  { e:'🏆', k:['basquete','basketball','cesta'] },
+  { e:'🏊', k:['boxe','luta','mma','jiu','muay','marcial'] },
+  { e:'💫', k:['dieta','alimentação','alimentacao','nutrição','nutricao','comer','comida','proteína','proteina','caloria','jejum'] },
+  { e:'💪', k:['água','agua','hidratação','hidratacao','beber'] },
+  { e:'😴', k:['sono','dormir','descanso','sleep'] },
+  { e:'💪', k:['suplemento','creatina','vitamina','whey','remédio','remedios'] },
+  { e:'🔥', k:['matemática','matematica','cálculo','calculo','álgebra','algebra','geometria','estatística','estatistica','trigonometria'] },
+  { e:'🍽', k:['física','fisica','química','quimica','biologia','ciências','ciencias','laboratório','laboratorio'] },
+  { e:'🌿', k:['inglês','ingles','espanhol','francês','frances','idioma','língua','lingua','alemão','alemao','japonês','japones','coreano'] },
+  { e:'💪', k:['programação','programacao','código','codigo','dev','javascript','python','react','typescript','backend','frontend','software','computação','computacao'] },
+  { e:'📖', k:['leitura','livro','ler','lendo','páginas','paginas','capítulo','capitulo'] },
+  { e:'🎞', k:['faculdade','universidade','estudar','estudos','vestibular','enem','concurso','prova','tcc','mestrado','doutorado'] },
+  { e:'🔥', k:['redação','redacao','dissertação','dissertacao','resumo','anotação','anotacao','nota','escrever','escrita'] },
+  { e:'🎯', k:['música','musica','violão','violao','guitarra','piano','canto','cantar','instrumento','baixo','bateria','teclado'] },
+  { e:'🎯', k:['desenho','desenhar','arte','pintura','pintar','criatividade','design','ilustração','ilustracao'] },
+  { e:'🚀', k:['carreira','trabalho','emprego','profissional','startup','projeto','produto','lançamento','lancamento'] },
+  { e:'💪', k:['dinheiro','finanças','financas','investimento','poupança','poupanca','economizar','renda','salário','salario','ações','acoes'] },
+  { e:'💪', k:['negócio','negocio','empresa','empreendedorismo','cliente','vendas','reunião','reuniao'] },
+  { e:'📗', k:['organização','organizacao','agenda','planejamento','rotina','hábito','habito','disciplina'] },
+  { e:'🍽', k:['psicologia','terapia','mental','autoconhecimento','mindset','foco','concentração','concentracao'] },
+  { e:'🎯', k:['meta','objetivo','goal','missão','missao','propósito','proposito'] },
+  { e:'🛤', k:['carro','cnh','habilitação','habilitacao','autoescola','dirigir','direção','direcao','veículo','veiculo','moto','motocicleta','pilotagem'] },
+  { e:'🍽', k:['cozinhar','culinária','culinaria','receita','gastronomia','café da manha','cafe da manha','café','lanche','jantar','almoço','almoco'] },
+  { e:'🍽', k:['casa','apartamento','organizar casa','limpeza','faxina','decoração','decoracao','reforma'] },
+  { e:'🍽', k:['limpar','limpeza','organização da casa','arrumação','arrumacao','faxina'] },
+  { e:'🏋', k:['pet','cachorro','gato','animal','veterinário','veterinario','passear cachorro'] },
+  { e:'🌿', k:['natureza','planta','horta','jardim','sustentabilidade','ecologia'] },
+  { e:'🍽', k:['skincare','pele','estética','estetica','beleza','cabelo','cuidado pessoal'] },
+  { e:'✍️', k:['viagem','viajar','passaporte','mochilão','mochilao','turismo'] },
+  { e:'🏃', k:['esporte','atividade fisica','atividade física','movimento','saúde','saude'] },
+  { e:'📯', k:['religião','religiao','espiritualidade','oração','oracao','biblia','fé','fe','crença','crenca'] },
+  { e:'💪', k:['social','amigos','família','familia','relacionamento','networking','comunicação','comunicacao'] },
+];
+
+function detectEmoji(text) {
+  if (!text) return null;
+  const norm = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  for (const rule of EMOJI_RULES) {
+    if (rule.k.some(k => norm.includes(k.normalize('NFD').replace(/[̀-ͯ]/g,'')))) return rule.e;
+  }
+  return null;
+}
+
+// ---- Auto-emoji: campo "Outro" da categoria ----
+let _goalEmojiCurrent = null;
+function applyEmojiSuggest(text) {
+  const emoji = detectEmoji(text);
+  const suggest = document.getElementById('goalEmojiSuggest');
+  if (!suggest) return;
+  if (emoji) {
+    _goalEmojiCurrent = emoji;
+    createSelectedIcon = emoji;
+    suggest.textContent = emoji;
+    suggest.style.display = 'flex';
+  } else {
+    suggest.style.display = 'none';
+    _goalEmojiCurrent = null;
+    createSelectedIcon = null;
+  }
+}
+// Auto-emoji pelo título da meta
+document.getElementById('goalTitle').addEventListener('input', function() {
+  document.getElementById('categoryInput').value = this.value;
+  document.getElementById('outroCustomInput').value = this.value;
+  applyEmojiSuggest(this.value);
+});
+
+// ---- Auto-emoji: sub name (detail modal) ----
+let _subIconVal = '📒';
+document.getElementById('subName').addEventListener('input', function() {
+  const emoji = detectEmoji(this.value) || '📒';
+  _subIconVal = emoji;
+  document.getElementById('subIcon').value = emoji;
+  const btn = document.getElementById('subIconBtn');
+  if (btn) { btn.textContent = emoji; btn.classList.add('emoji-flash'); setTimeout(() => btn.classList.remove('emoji-flash'), 400); }
+});
+
+// ---- Auto-emoji: pending sub name (create modal) ----
+let _pendingSubIcon = '📒';
+document.getElementById('pendingSubName').addEventListener('input', function() {
+  const emoji = detectEmoji(this.value) || '📒';
+  _pendingSubIcon = emoji;
+  const btn = document.getElementById('pendingSubIconBtn');
+  if (btn) { btn.textContent = emoji; btn.classList.add('emoji-flash'); setTimeout(() => btn.classList.remove('emoji-flash'), 400); }
+});
+
+// Add pending sub
+document.getElementById('btnAddPendingSub').addEventListener('click', () => {
+  const name = document.getElementById('pendingSubName').value.trim();
+  if (!name) return;
+  pendingSubs.push({ name, icon: _pendingSubIcon || '📒', duration: null });
+  document.getElementById('pendingSubName').value = '';
+  _pendingSubIcon = '📒';
+  const btn = document.getElementById('pendingSubIconBtn');
+  if (btn) btn.textContent = '📒';
+  renderPendingSubs();
+});
+document.getElementById('pendingSubName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btnAddPendingSub').click(); }
+});
+
+// ---- Add goal ----
+document.getElementById('goalForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = document.getElementById('goalTitle').value.trim();
+  const why = document.getElementById('goalWhy').value.trim();
+  const deadline = document.getElementById('goalDeadline').value;
+  const category = 'outro';
+  const customCategory = title;
+
+  const duration = document.getElementById('goalDuration').value;
+  const r = await fetch('/api/goals', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ title, category, customCategory, why, deadline, duration: duration || null, customIcon: createSelectedIcon || null })
+  });
+  const goal = await r.json();
+  if (!r.ok) { showToast(goal.error, 'error'); return; }
+
+  // Create pending subcategories
+  for (const s of pendingSubs) {
+    await fetch(`/api/goals/${goal.id}/subcategories`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name: s.name, icon: s.icon, duration: s.duration || null })
+    });
+  }
+
+  // Reload fresh goal data
+  const fresh = await (await fetch(`/api/goals/${goal.id}`)).json();
+  goals.push(fresh);
+  renderGoals(); loadStats(); closeModal();
+  showToast('🔥 Meta criada!', 'fire');
+});
+
+// ---- Delete goal ----
+function confirmDelete(id, title, streak) {
+  deleteTargetId = id;
+  document.getElementById('deleteGoalName').textContent = title;
+  document.getElementById('deleteStreakInfo').innerHTML = streak > 0 ? `Você perderá um streak de <strong style="color:var(--flame2)">${streak} dias</strong>.` : 'Essa ação não pode ser desfeita.';
+  document.getElementById('deleteOverlay').classList.add('active');
+}
+document.getElementById('btnConfirmDelete').addEventListener('click', async () => {
+  if (!deleteTargetId) return;
+  await fetch(`/api/goals/${deleteTargetId}`, { method:'DELETE' });
+  goals = goals.filter(g => g.id !== deleteTargetId);
+  renderGoals(); loadStats();
+  document.getElementById('deleteOverlay').classList.remove('active');
+  showToast('Meta removida.', 'error');
+  deleteTargetId = null;
+});
+document.getElementById('btnCancelDelete').addEventListener('click', () => { document.getElementById('deleteOverlay').classList.remove('active'); deleteTargetId = null; });
+
+// ---- Modal ----
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('active');
+  initCreateModal();
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  document.getElementById('goalForm').reset();
+  document.getElementById('categoryInput').value = '';
+  document.getElementById('outroCustomInput').value = '';
+  clearCalDate('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null);
+  initCreateModal();
+}
+document.getElementById('btnAdd').addEventListener('click', openModal);
+document.getElementById('btnAddEmpty').addEventListener('click', openModal);
+document.getElementById('btnOfensivaGlobal').addEventListener('click', () => openOfensivaModal());
+document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// ---- Chat ----
+function openChat() {
+  isChatOpen = true;
+  document.getElementById('chatPanel').classList.add('open');
+  document.getElementById('chatOverlay').classList.add('active');
+  document.getElementById('fabChat').style.display='none';
+  Mascot.excited();
+}
+function closeChat() { isChatOpen = false; document.getElementById('chatPanel').classList.remove('open'); document.getElementById('chatOverlay').classList.remove('active'); document.getElementById('fabChat').style.display='flex'; }
+document.getElementById('fabChat').addEventListener('click', openChat);
+document.getElementById('btnCloseChat').addEventListener('click', closeChat);
+document.getElementById('chatOverlay').addEventListener('click', closeChat);
+
+async function sendMessage(message, mode = 'normal') {
+  if (isSending || !message.trim()) return;
+  isSending = true;
+  document.getElementById('btnSend').disabled = true;
+  if (!isChatOpen) openChat();
+
+  // Mascot reacts to mode
+  if (mode === 'quit') Mascot.angry();
+  else Mascot.thinking();
+
+  const msgs = document.getElementById('chatMessages');
+  const userDiv = document.createElement('div');
+  userDiv.className = 'msg user';
+  userDiv.innerHTML = `<div class="msg-bubble">${esc(message)}</div>`;
+  msgs.appendChild(userDiv);
+  const typingDiv = document.createElement('div');
+  typingDiv.className = 'msg assistant';
+  typingDiv.innerHTML = `<div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>`;
+  msgs.appendChild(typingDiv);
+  msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const res = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message, mode, checkSummary: getCheckSummary()}) });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = '';
+    let started = false;
+    typingDiv.innerHTML = `<div class="msg-bubble"></div>`;
+    const bubble = typingDiv.querySelector('.msg-bubble');
+    while(true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, {stream:true});
+      for (const line of chunk.split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text) {
+            if (!started) { started = true; Mascot.speaking(); }
+            full += d.text;
+            bubble.innerHTML = formatMsg(full);
+            msgs.scrollTop = msgs.scrollHeight;
+          }
+          if (d.error) { bubble.innerHTML = `<em style="color:var(--danger)">Erro: ${esc(d.error)}</em>`; }
+        } catch(e) {}
+      }
+    }
+  } catch(e) {
+    typingDiv.querySelector('.msg-bubble').innerHTML = `<em style="color:var(--danger)">Erro de conexão.</em>`;
+  }
+  Mascot.idle();
+  isSending = false;
+  document.getElementById('btnSend').disabled = false;
+}
+
+function formatMsg(text) { return esc(text).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>'); }
+
+document.getElementById('btnSend').addEventListener('click', () => {
+  const inp = document.getElementById('chatInput');
+  const msg = inp.value.trim();
+  if (msg) { sendMessage(msg); inp.value = ''; inp.style.height='auto'; }
+});
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('btnSend').click(); }
+});
+document.getElementById('chatInput').addEventListener('input', function() { this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,120)+'px'; });
+document.getElementById('btnQuit').addEventListener('click', () => { openChat(); setTimeout(() => sendMessage('Estou pensando em desistir das minhas metas.', 'quit'), 300); });
+document.getElementById('btnFutureSelf').addEventListener('click', () => sendMessage('Como será minha vida daqui a 1 ano se mantiver consistência com todas as metas?', 'future'));
+document.getElementById('btnClearChat').addEventListener('click', async () => {
+  await fetch('/api/chat/clear', {method:'POST'});
+  document.getElementById('chatMessages').innerHTML = `<div class="chat-welcome"><p>Conversa reiniciada. 🔥</p></div>`;
+  showToast('Conversa limpa', 'success');
+});
+
+// ---- Celebration ----
+const FALLBACK_PHRASES = [
+  'Você não parou. Isso tem um preço — e você pagou.',
+  'Consistência é a arma mais rara. Hoje você usou ela.',
+  'Outros desistiram hoje. Você não. Isso te separa.',
+  'Cada check-in é uma promessa cumprida com você mesmo.',
+];
+
+async function fetchPhrase(streak, allDone = false) {
+  try {
+    const r = await fetch('/api/chat/phrase', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ streak, allDone })
+    });
+    const d = await r.json();
+    return d.phrase || FALLBACK_PHRASES[0];
+  } catch(e) {
+    return FALLBACK_PHRASES[Math.floor(Math.random() * FALLBACK_PHRASES.length)];
+  }
+}
+
+function spawnFires(container, count = 28) {
+  const emojis = ['🔥','🔥','🔥','🔥','🔥','✨','💫','⚔️'];
+  for (let i = 0; i < count; i++) {
+    const f = document.createElement('div');
+    f.className = 'cel-fire-particle';
+    f.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    const left = 5 + Math.random() * 90;
+    const delay = Math.random() * 2.5;
+    const dur = 2.2 + Math.random() * 2;
+    const size = 14 + Math.floor(Math.random() * 22);
+    const drift = (Math.random() - 0.5) * 60;
+    f.style.cssText = `left:${left}%;font-size:${size}px;animation-delay:${delay}s;animation-duration:${dur}s;--drift:${drift}px`;
+    container.appendChild(f);
+  }
+}
+
+function showCelebration(streak, allDone = false, goalId = null, date = null) {
+  document.getElementById('igniteCelebration')?.remove();
+  Mascot.streak();
+
+  const el = document.createElement('div');
+  el.id = 'igniteCelebration';
+  el.className = 'cel-overlay';
+  el.innerHTML = `
+    <div class="cel-fires" id="celFires"></div>
+    <div class="cel-content">
+      ${allDone ? '<div class="cel-all-done">🏆 TUDO FEITO HOJE!</div>' : ''}
+      <div class="cel-ignite-text">IGNITE</div>
+      ${streak > 1 ? `<div class="cel-streak">🔥 ${streak} dias seguidos!</div>` : ''}
+      <img src="ignite-mascot.png" class="cel-mascot" alt="Ignis">
+      <div class="cel-phrase" id="celPhrase">...</div>
+      ${goalId ? `
+      <div class="cel-note-wrap">
+        <p class="cel-note-label">O que você fez hoje?</p>
+        <textarea class="cel-note-input" id="celNoteInput" placeholder="Descreva o que realizou..." rows="3"></textarea>
+        <div class="cel-note-actions">
+          <button class="cel-note-skip" id="celNoteSkip">Pular</button>
+          <button class="cel-note-save" id="celNoteSave">Salvar nota</button>
+        </div>
+      </div>` : ''}
+      <button class="cel-close-btn" id="celCloseBtn">Voltar</button>
+    </div>`;
+  document.body.appendChild(el);
+  spawnFires(document.getElementById('celFires'));
+
+  fetchPhrase(streak, allDone).then(p => {
+    const ph = document.getElementById('celPhrase');
+    if (ph) ph.textContent = `"${p}"`;
+  });
+
+  const close = () => {
+    el.style.animation = 'celOut .35s ease forwards';
+    setTimeout(() => el.remove(), 350);
+  };
+
+  if (goalId) {
+    document.getElementById('celNoteSkip').addEventListener('click', e => { e.stopPropagation(); close(); });
+    document.getElementById('celNoteSave').addEventListener('click', async e => {
+      e.stopPropagation();
+      const note = document.getElementById('celNoteInput').value.trim();
+      if (note) {
+        await fetch(`/api/goals/${goalId}/note`, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ date: date || today(), note })
+        });
+        showToast('🔥 Nota salva!', 'success');
+      }
+      close();
+    });
+  }
+
+  document.getElementById('celCloseBtn').addEventListener('click', e => { e.stopPropagation(); close(); });
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  setTimeout(close, 20000);
+}
+
+// ---- Custom DatePicker ----
+const MONTHS_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+let _calTarget = null; // { hiddenId, btnId, clearId, onChange }
+let _calDate = new Date();
+
+function openCalendar(hiddenId, btnId, clearId, onChange) {
+  _calTarget = { hiddenId, btnId, clearId, onChange };
+  const val = document.getElementById(hiddenId)?.value;
+  _calDate = val ? new Date(val + 'T12:00:00') : new Date();
+  renderCalendar();
+  document.getElementById('calSaveBtn').style.display = 'none';
+  const pop = document.getElementById('calPopup');
+  pop.style.display = 'flex';
+  setTimeout(() => document.addEventListener('click', calOutsideClick, true), 20);
+}
+function calOutsideClick(e) {
+  const pop = document.getElementById('calPopup');
+  if (!pop || pop.style.display === 'none') {
+    document.removeEventListener('click', calOutsideClick, true);
+    return;
+  }
+  const inner = pop.querySelector('.cal-inner');
+  if (inner && !inner.contains(e.target)) {
+    pop.style.display = 'none';
+    document.removeEventListener('click', calOutsideClick, true);
+  }
+}
+function renderCalendar() {
+  const year = _calDate.getFullYear();
+  const month = _calDate.getMonth();
+  document.getElementById('calMonthLabel').textContent = `${MONTHS_PT[month]} ${year}`;
+  const selectedVal = document.getElementById(_calTarget.hiddenId)?.value;
+  const todayStr = today();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = '';
+  for (let i = 0; i < firstDay; i++) html += '<span class="cal-day cal-day-empty"></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = ds === todayStr;
+    const isSelected = ds === selectedVal;
+    const isPast = ds < todayStr;
+    const inRange = selectedVal && ds > todayStr && ds < selectedVal;
+    let cls = 'cal-day';
+    if (isToday) cls += ' cal-today';
+    if (isSelected) cls += ' cal-selected';
+    if (isPast) cls += ' cal-past';
+    if (inRange) cls += ' cal-in-range';
+    html += `<button type="button" class="${cls}" data-date="${ds}">${d}</button>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  document.querySelectorAll('.cal-day[data-date]').forEach(b => {
+    b.addEventListener('click', () => selectCalDate(b.dataset.date));
+  });
+
+  // Resumo de dias selecionados
+  const summary = document.getElementById('calSummary');
+  if (summary) {
+    if (selectedVal && selectedVal > todayStr) {
+      const diff = Math.round((new Date(selectedVal) - new Date(todayStr)) / 86400000);
+      summary.textContent = `🔥 ${diff} dia${diff !== 1 ? 's' : ''} · ${formatCalDate(todayStr)} ↑ ${formatCalDate(selectedVal)}`;
+      summary.style.display = 'block';
+    } else {
+      summary.style.display = 'none';
+    }
+  }
+}
+function selectCalDate(ds) {
+  if (!_calTarget) return;
+  const hidden = document.getElementById(_calTarget.hiddenId);
+  const btn = document.getElementById(_calTarget.btnId);
+  const clr = document.getElementById(_calTarget.clearId);
+  if (hidden) hidden.value = ds;
+  if (btn) { btn.textContent = formatCalDate(ds); btn.classList.add('datepicker-btn-active'); }
+  if (clr) clr.style.display = 'inline-flex';
+  // Mostra botão Salvar no calendário
+  const saveBtn = document.getElementById('calSaveBtn');
+  if (saveBtn) saveBtn.style.display = 'inline-flex';
+  // Re-render para mostrar o range selecionado
+  renderCalendar();
+  if (_calTarget?.onChange) _calTarget.onChange(ds);
+}
+function clearCalDate(hiddenId, btnId, clearId, onChange) {
+  const hidden = document.getElementById(hiddenId);
+  const btn = document.getElementById(btnId);
+  const clr = document.getElementById(clearId);
+  if (hidden) hidden.value = '';
+  if (btn) { btn.textContent = 'Selecionar data'; btn.classList.remove('datepicker-btn-active'); }
+  if (clr) clr.style.display = 'none';
+  if (onChange) onChange('');
+}
+function formatCalDate(ds) {
+  if (!ds) return 'Selecionar data';
+  const [y, m, d] = ds.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+document.getElementById('calPrev').addEventListener('click', e => { e.stopPropagation(); _calDate.setMonth(_calDate.getMonth()-1); renderCalendar(); });
+document.getElementById('calNext').addEventListener('click', e => { e.stopPropagation(); _calDate.setMonth(_calDate.getMonth()+1); renderCalendar(); });
+function closeCalendar() {
+  document.getElementById('calPopup').style.display = 'none';
+  document.removeEventListener('click', calOutsideClick, true);
+}
+document.getElementById('calTodayBtn').addEventListener('click', e => { e.stopPropagation(); selectCalDate(today()); });
+document.getElementById('calClearBtn').addEventListener('click', e => { e.stopPropagation(); if(_calTarget) clearCalDate(_calTarget.hiddenId,_calTarget.btnId,_calTarget.clearId,_calTarget.onChange); document.getElementById('calSaveBtn').style.display='none'; closeCalendar(); });
+document.getElementById('calSaveBtn').addEventListener('click', e => { e.stopPropagation(); closeCalendar(); document.getElementById('calSaveBtn').style.display='none'; });
+
+// Wire up buttons
+document.getElementById('goalDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
+document.getElementById('goalDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
+document.getElementById('sdDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('sdDeadline','sdDeadlineBtn','sdDeadlineClear',null); });
+document.getElementById('sdDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('sdDeadline','sdDeadlineBtn','sdDeadlineClear',null); });
+document.getElementById('goalDeadlineDetailBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  openCalendar('goalDeadlineDetail','goalDeadlineDetailBtn','goalDeadlineDetailClear', dl => {
+    if (dl) saveGoalDeadline(dl);
+  });
+});
+document.getElementById('goalDeadlineDetailClear').addEventListener('click', e => {
+  e.stopPropagation();
+  clearCalDate('goalDeadlineDetail','goalDeadlineDetailBtn','goalDeadlineDetailClear', null);
+  saveGoalDeadline(null);
+});
+async function saveGoalDeadline(dl) {
+  if (!currentDetailGoal) return;
+  const r = await fetch(`/api/goals/${currentDetailGoal.id}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ deadline: dl || null })
+  });
+  if (r.ok) {
+    const goal = await r.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === goal.id);
+    if (idx >= 0) goals[idx] = goal;
+    renderHeatmap365(goal.checkIns, goal.notes || {}, goal.createdAt, goal.deadline);
+    showToast(dl ? `Prazo: ${formatCalDate(dl)}` : 'Prazo removido.', 'success');
+  }
+}
+
+// ---- Relatórios ----
+const REPORT_LABELS = { daily:'Relatório Diário', weekly:'Relatório Semanal', monthly:'Relatório Mensal', annual:'Relatório Anual' };
+const REPORT_TITLES = { daily:'Como foi ontem?', weekly:'Sua semana em foco', monthly:'Um mês de evolução', annual:'Um ano de chama' };
+let _reportType = 'daily';
+
+function checkAndShowReport() {
+  const now = new Date();
+  const todayStr = now.toISOString().split('T')[0];
+  const hour = now.getHours();
+  const stored = JSON.parse(localStorage.getItem('igniteReportSeen') || '{}');
+
+  // Relatório anual: 1 de janeiro
+  if (now.getMonth() === 0 && now.getDate() === 1 && stored.annual !== todayStr) {
+    stored.annual = todayStr; localStorage.setItem('igniteReportSeen', JSON.stringify(stored));
+    setTimeout(() => openReport('annual'), 2000); return;
+  }
+  // Relatório mensal: primeiro dia do mês
+  if (now.getDate() === 1 && stored.monthly !== todayStr) {
+    stored.monthly = todayStr; localStorage.setItem('igniteReportSeen', JSON.stringify(stored));
+    setTimeout(() => openReport('monthly'), 2000); return;
+  }
+  // Relatório semanal: segunda-feira
+  if (now.getDay() === 1 && stored.weekly !== todayStr) {
+    stored.weekly = todayStr; localStorage.setItem('igniteReportSeen', JSON.stringify(stored));
+    setTimeout(() => openReport('weekly'), 2000); return;
+  }
+  // Relatório diário: após as 6h, uma vez por dia
+  if (hour >= 6 && stored.daily !== todayStr) {
+    stored.daily = todayStr; localStorage.setItem('igniteReportSeen', JSON.stringify(stored));
+    setTimeout(() => openReport('daily'), 2000);
+  }
+}
+
+async function openReport(type) {
+  _reportType = type;
+  document.getElementById('reportOverlay').style.display = 'flex';
+  document.getElementById('reportBadge').textContent = REPORT_LABELS[type];
+  document.getElementById('reportTitle').textContent = REPORT_TITLES[type];
+  document.getElementById('reportStatsRow').innerHTML = '';
+  document.getElementById('reportGoalsList').innerHTML = '';
+  document.getElementById('reportAnalysis').innerHTML = '<div class="report-typing"><span class="report-dot"></span><span class="report-dot"></span><span class="report-dot"></span></div>';
+  document.querySelectorAll('.report-tab').forEach(t => t.classList.toggle('active', t.dataset.type === type));
+
+  try {
+    const r = await fetch(`/api/report/${type}`);
+    const d = await r.json();
+
+    // Stats
+    document.getElementById('reportStatsRow').innerHTML = `
+      <div class="report-stat"><div class="rs-num">${d.totalCheckins}</div><div class="rs-label">Check-ins</div></div>
+      <div class="report-stat"><div class="rs-num">${d.bestStreak}</div><div class="rs-label">Melhor streak</div></div>
+      <div class="report-stat"><div class="rs-num">${d.stats?.length || 0}</div><div class="rs-label">Metas ativas</div></div>
+    `;
+
+    // Analysis
+    document.getElementById('reportAnalysis').innerHTML = d.analysis
+      ? `<p class="report-analysis-text">"${d.analysis}"</p>`
+      : `<p class="report-analysis-text">Nenhum dado para este período ainda. Comece seus check-ins!</p>`;
+
+    // Goals list
+    if (d.stats?.length) {
+      document.getElementById('reportGoalsList').innerHTML = d.stats.map(g => `
+        <div class="report-goal-row">
+          <span class="rg-icon">${g.icon}</span>
+          <div class="rg-info">
+            <div class="rg-name">${esc(g.title)}</div>
+            ${g.subs?.length ? `<div class="rg-subs">${g.subs.map(s=>`${s.icon}${esc(s.name)} ■${s.count}`).join(' · ')}</div>` : ''}
+          </div>
+          <div class="rg-count">${g.count}■</div>
+          ${g.streak > 0 ? `<div class="rg-streak">🔥${g.streak}</div>` : ''}
+        </div>`).join('');
+    }
+  } catch(e) {
+    document.getElementById('reportAnalysis').innerHTML = '<p class="report-analysis-text">Erro ao carregar relatório.</p>';
+  }
+}
+
+document.getElementById('reportClose').addEventListener('click', () => document.getElementById('reportOverlay').style.display = 'none');
+document.getElementById('reportOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.style.display = 'none'; });
+document.querySelectorAll('.report-tab').forEach(t => t.addEventListener('click', () => openReport(t.dataset.type)));
+document.getElementById('btnOpenReport').addEventListener('click', () => openReport(_reportType));
+
+// ---- Toast ----
+function showToast(msg, type='success') {
+  const e = document.querySelector('.toast');
+  if (e) e.remove();
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ---- Bottom Nav ----
+document.querySelectorAll('.bnav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    ['tabMetas','tabCheck','tabSos'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const show = (id === `tab${tab.charAt(0).toUpperCase()+tab.slice(1)}`);
+      el.style.display = show ? '' : 'none';
+      if (show) { el.style.animation = 'none'; el.offsetHeight; el.style.animation = 'tabSlide .22s ease both'; }
+    });
+    if (tab === 'check') renderCheckDaily();
+    if (tab === 'sos') initSos();
+  });
+});
+
+// ---- Check Diário — sistema de categorias pré-definidas ----
+const PRESET_CATEGORIES = [
+  { name:'Alimentação',      icon:'🍽️', color:'#f97316', type:'food',     goal:2000,
+    items:[ {id:'cafe',icon:'☕',label:'Café da manhã'}, {id:'almoco',icon:'🍽️',label:'Almoço'}, {id:'lanche',icon:'🍽',label:'Café da tarde'}, {id:'janta',icon:'🌙',label:'Jantar'} ] },
+  { name:'Sono',             icon:'😴', color:'#8b5cf6', type:'sleep',    goal:8,
+    items:[ {id:'sleep',icon:'😴',label:'Hora de dormir registrada'} ] },
+  { name:'Exercício Físico', icon:'🏃', color:'#22c55e', type:'exercise', goal:30,
+    items:[ {id:'exercise',icon:'🏃',label:'Exercício físico'}, {id:'stretch',icon:'🧘',label:'Alongamento / pausa'} ] },
+  { name:'Água',             icon:'💧', color:'#3b82f6', type:'water',    goal:2500,
+    items:[ {id:'water',icon:'💧',label:'2.500 ml de água',type:'water',goal:2500} ] },
+  { name:'Relaxamento',      icon:'🌿', color:'#10b981', type:'exercise', goal:20,
+    items:[ {id:'sun',icon:'☀️',label:'Tomar sol'}, {id:'noscreen',icon:'🔥',label:'Sem tela 1h antes de dormir'} ] },
+  { name:'Estudo',           icon:'📚', color:'#eab308', type:'exercise', goal:60,
+    items:[ {id:'study',icon:'📖',label:'Sessão de estudo'} ] },
+  { name:'Meditação',        icon:'🧘', color:'#ec4899', type:'exercise', goal:15,
+    items:[ {id:'meditate',icon:'🧘',label:'Meditar'} ] },
+  { name:'Leitura',          icon:'📖', color:'#f59e0b', type:'exercise', goal:20,
+    items:[ {id:'reading',icon:'📖',label:'Leitura'} ] },
+];
+
+function loadActiveCategories() {
+  try { return JSON.parse(localStorage.getItem('igniteActiveCategories') || 'null') || ['Alimentação','Sono','Exercício Físico','Água','Relaxamento']; }
+  catch { return ['Alimentação','Sono','Exercício Físico','Água','Relaxamento']; }
+}
+function saveActiveCategories(cats) { localStorage.setItem('igniteActiveCategories', JSON.stringify(cats)); }
+
+function loadCheckItems() {
+  const active = loadActiveCategories();
+  const extra = (() => { try { return JSON.parse(localStorage.getItem('igniteCheckItemsExtra')||'[]'); } catch { return []; } })();
+  const items = [];
+  active.forEach(name => {
+    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    if (cat) cat.items.forEach(it => items.push({ ...it, group: name, type: it.type || 'check' }));
+  });
+  return [...items, ...extra];
+}
+function saveCheckItems(items) {
+  // só salva itens extras (não-preset)
+  const presetIds = new Set(PRESET_CATEGORIES.flatMap(c => c.items.map(i => i.id)));
+  localStorage.setItem('igniteCheckItemsExtra', JSON.stringify(items.filter(i => !presetIds.has(i.id))));
+}
+
+function checkKey() { return 'igniteCheck_' + today(); }
+function loadCheckData() {
+  try { return JSON.parse(localStorage.getItem(checkKey()) || '{}'); } catch { return {}; }
+}
+function saveCheckData(data) {
+  localStorage.setItem(checkKey(), JSON.stringify(data));
+}
+
+// ---- Group meta (type + goal per group) ----
+const GROUP_TYPE_DEFAULTS = {
+  'Alimentação': { type: 'food',     goal: 2000 },
+  'Movimento':   { type: 'exercise', goal: 30   },
+  'Descanso':    { type: 'sleep',    goal: 8    },
+  'Sono':        { type: 'sleep',    goal: 8    },
+  'Exercício':   { type: 'exercise', goal: 30   },
+  'Exercício Físico': { type: 'exercise', goal: 30   },
+  'Exercicios':  { type: 'exercise', goal: 30   },
+  'Agua':        { type: 'water',    goal: 2500 },
+  'Água':        { type: 'water',    goal: 2500 },
+  'Hidratação':  { type: 'water',    goal: 2500 },
+  'Relaxamento': { type: 'exercise', goal: 20   },
+  'Bem-estar':   { type: 'generic',  goal: 0    },
+};
+function loadGroupMeta() {
+  try { return JSON.parse(localStorage.getItem('checkGroupMeta') || '{}'); } catch { return {}; }
+}
+function saveGroupMeta(m) { localStorage.setItem('checkGroupMeta', JSON.stringify(m)); }
+function getGroupMeta(group) {
+  const meta = loadGroupMeta();
+  if (meta[group]) return meta[group];
+  // usar preset como default
+  const preset = PRESET_CATEGORIES.find(c => c.name === group);
+  if (preset) return { type: preset.type, goal: preset.goal };
+  return GROUP_TYPE_DEFAULTS[group] || { type: 'generic', goal: 0 };
+}
+function setGroupMeta(group, patch) {
+  const m = loadGroupMeta();
+  m[group] = { ...getGroupMeta(group), ...patch };
+  saveGroupMeta(m);
+}
+
+// ---- Group history (daily value per group) ----
+function loadGroupHistory() {
+  try { return JSON.parse(localStorage.getItem('checkGroupHistory') || '{}'); } catch { return {}; }
+}
+function saveGroupHistory(h) { localStorage.setItem('checkGroupHistory', JSON.stringify(h)); }
+function getGroupValue(group) {
+  const h = loadGroupHistory(); return (h[group] || {})[today()] || 0;
+}
+function setGroupValue(group, val) {
+  const h = loadGroupHistory();
+  if (!h[group]) h[group] = {};
+  h[group][today()] = val;
+  saveGroupHistory(h);
+}
+
+// ---- 7-day sparkline for group ----
+function groupSparkline(group, goal) {
+  const h = loadGroupHistory();
+  const gh = h[group] || {};
+  const vals = Array.from({length:7}, (_, i) => gh[dateMinusDays(6-i)] || 0);
+  const maxV = Math.max(...vals, goal || 1);
+  const W=160, H=48, pad=8;
+  const pts = vals.map((v,i) => {
+    const x = pad + (i/6)*(W-pad*2);
+    const y = H - pad - ((v/maxV)*(H-pad*2));
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  const goalY = goal > 0 ? (H - pad - ((Math.min(goal,maxV)/maxV)*(H-pad*2))).toFixed(1) : null;
+  const days = Array.from({length:7}, (_,i) => {
+    const d = new Date(); d.setDate(d.getDate()-(6-i));
+    return ['D','S','T','Q','Q','S','S'][d.getDay()];
+  });
+  return `<div class="grp-chart-wrap">
+    <svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${goalY ? `<line x1="${pad}" y1="${goalY}" x2="${W-pad}" y2="${goalY}" stroke="rgba(249,115,22,.35)" stroke-width="1" stroke-dasharray="4,3"/>` : ''}
+      <polyline points="${pts}" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${vals.map((v,i) => { const x=pad+(i/6)*(W-pad*2); const y=H-pad-((v/maxV)*(H-pad*2)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${v>=goal&&goal>0?'#4ade80':'#f97316'}"/>`; }).join('')}
+    </svg>
+    <div class="grp-chart-days">${days.map(d=>`<span>${d}</span>`).join('')}</div>
+  </div>`;
+}
+
+// ---- Active timers ----
+const _groupTimerIntervals = {};
+
+function getCheckSummary() {
+  const items = loadCheckItems();
+  const data = loadCheckData();
+  let done = 0;
+  const list = items.map(item => {
+    const val = data[item.id] || 0;
+    const ok = item.type === 'water' ? val >= (item.goal||2500) : !!val;
+    if (ok) done++;
+    return `${item.icon} ${item.label}: ${ok ? '✔' : item.type==='water' ? val+'ml/'+item.goal+'ml' : '✖'}`;
+  }).join('\n');
+  return `Check Diário (${done}/${items.length}):\n${list}`;
+}
+
+function openCheckEditModal() { openCategoryPicker(); }
+function _openCheckEditModal_UNUSED() {
+  document.getElementById('checkEditModal')?.remove();
+  const items = loadCheckItems();
+  const modal = document.createElement('div');
+  modal.id = 'checkEditModal';
+  modal.className = 'sub-edit-modal-overlay';
+
+  const groups = [...new Set([...CHECK_ITEMS_DEFAULT.map(i=>i.group), ...items.map(i=>i.group)])];
+  const groupOpts = groups.map(g => `<option value="${g}">${g}</option>`).join('');
+
+  modal.innerHTML = `
+    <div class="sub-edit-modal" style="max-width:420px">
+      <div class="sub-edit-header">
+        <span>✨️ Editar Check Diário</span>
+        <button class="btn-icon" id="btnCloseCheckEdit">✏</button>
+      </div>
+      <div id="checkEditList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto;margin-bottom:14px"></div>
+      <div class="check-add-section">
+        <div class="check-add-title">+ Adicionar item</div>
+        <div class="check-add-row">
+          <input id="newCheckIcon" class="check-add-input check-add-emoji" placeholder="😀">
+          <input id="newCheckLabel" class="check-add-input" placeholder="Nome do item" style="flex:1">
+        </div>
+        <select id="newCheckGroup" class="check-add-select">${groupOpts}<option value="__novo">Nova categoria...</option></select>
+        <input id="newCheckGroupName" class="check-add-input" placeholder="Nome da nova categoria" style="display:none;margin-top:8px">
+        <div id="newGroupTypeWrap" style="display:none;margin-top:8px;display:none">
+          <select id="newGroupType" class="check-add-select">
+            <option value="generic">📓 Genérico (só checks)</option>
+            <option value="food">🍽️ Alimentação (kcal + gráfico)</option>
+            <option value="exercise">🏃 Exercício (timer + gráfico)</option>
+            <option value="sleep">😴 Sono (horas + gráfico)</option>
+          </select>
+          <input id="newGroupGoal" class="check-add-input" type="number" placeholder="Meta (kcal / min / horas)" style="margin-top:6px;display:none">
+        </div>
+        <div class="check-add-actions">
+          <button class="check-add-btn" id="btnAddCheckItem">+ Adicionar</button>
+          <button class="check-save-btn" id="btnSaveCheckItems">Salvar</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  function renderList() {
+    const cur = loadCheckItems();
+    const groups = [...new Set(cur.map(i => i.group))];
+    document.getElementById('checkEditList').innerHTML = groups.map(group => {
+      const groupItems = cur.map((item, i) => ({...item, _idx: i})).filter(item => item.group === group);
+      const rows = groupItems.map(item => `
+        <div class="check-edit-row" data-idx="${item._idx}">
+          <span style="font-size:16px">${item.icon}</span>
+          <span style="flex:1;font-size:13px">${item.label}</span>
+          <button class="check-edit-del" data-idx="${item._idx}" title="Apagar item">✏</button>
+        </div>`).join('');
+      return `
+        <div class="check-edit-group">
+          <div class="check-edit-group-header">
+            <span class="check-edit-group-name">${group}</span>
+            <button class="check-edit-del-group btn-del-group" data-group="${group}" title="Excluir grupo inteiro">🗑 Excluir grupo</button>
+          </div>
+          ${rows}
+        </div>`;
+    }).join('');
+
+    document.querySelectorAll('.check-edit-del').forEach(b => {
+      b.addEventListener('click', () => {
+        const cur2 = loadCheckItems();
+        cur2.splice(parseInt(b.dataset.idx), 1);
+        saveCheckItems(cur2);
+        renderList();
+      });
+    });
+    document.querySelectorAll('.btn-del-group').forEach(b => {
+      b.addEventListener('click', () => {
+        const grp = b.dataset.group;
+        if (!confirm(`Excluir todos os itens do grupo "${grp}"?`)) return;
+        const cur2 = loadCheckItems().filter(i => i.group !== grp);
+        saveCheckItems(cur2);
+        renderList();
+        showToast(`Grupo "${grp}" removido`, 'success');
+      });
+    });
+  }
+  renderList();
+
+  document.getElementById('newCheckGroup').addEventListener('change', function() {
+    const isNew = this.value === '__novo';
+    document.getElementById('newCheckGroupName').style.display = isNew ? 'block' : 'none';
+    document.getElementById('newGroupTypeWrap').style.display = isNew ? 'block' : 'none';
+  });
+  document.getElementById('newGroupType').addEventListener('change', function() {
+    const needsGoal = this.value !== 'generic';
+    const goalEl = document.getElementById('newGroupGoal');
+    goalEl.style.display = needsGoal ? 'block' : 'none';
+    const placeholders = { food:'Meta kcal/dia (ex: 2000)', exercise:'Meta minutos/dia (ex: 30)', sleep:'Meta horas/noite (ex: 8)' };
+    goalEl.placeholder = placeholders[this.value] || 'Meta';
+  });
+
+  // Auto-emoji por nome
+  const EMOJI_MAP = [
+    [/sono|dormir|cama|descanso/i,'😴'],[/água|agua|hidrat/i,'💪'],[/café|cafe|manha/i,'☕'],
+    [/almoç/i,'🍽️'],[/lanche|tarde/i,'🍽'],[/jantar|janta/i,'🌙'],
+    [/corrida|correr/i,'🏃'],[/exerc|treino|academia|ginástica|ginastica/i,'💪'],
+    [/along|yoga|pausa/i,'🧘'],[/caminhada|caminhar/i,'🚗'],[/sol/i,'☀️'],[/tela|celular|screen/i,'🔥'],
+    [/meditaç|meditar/i,'🍽'],[/leitura|livro|ler/i,'📚'],[/estudo|estudar/i,'📖'],
+    [/trabalh/i,'💪'],[/tarefa|task/i,'✏'],[/remédio|remedio|medicament/i,'💪'],
+    [/vitamina/i,'🌿'],[/banho|ducha/i,'🚗'],[/escov|dente/i,'🍽'],[/pele|creme/i,'🍽'],
+    [/música|musica|tocar/i,'🎯'],[/dança|danc/i,'💪'],[/arte|pintar/i,'🎯'],
+    [/culinár|cozinhar|cozinha/i,'💪'],[/organiz|arrum/i,'🧹'],[/limpar|limpeza/i,'🍽'],
+    [/faxina/i,'🍽'],[/compras/i,'⛷'],[/pet|animal|cachorro|gato/i,'🍽'],
+    [/família|familia|amigos/i,'👨‍👩‍👦'],[/ligar|telefonar/i,'📞'],[/respirar|respiração/i,'🍽'],
+    [/gratid/i,'🙏'],[/diário|diario|journal/i,'🔥'],[/meta|objetivo/i,'🎯'],
+    [/kcal|caloria/i,'🔥'],[/proteína|proteina/i,'🍽'],[/fruta/i,'💎'],[/vegetar|legum/i,'🍽'],
+  ];
+  document.getElementById('newCheckLabel').addEventListener('input', function() {
+    const iconInput = document.getElementById('newCheckIcon');
+    if (iconInput.dataset.userEdited) return; // não sobrescreve se usuário editou manualmente
+    const match = EMOJI_MAP.find(([re]) => re.test(this.value));
+    iconInput.value = match ? match[1] : '';
+    iconInput.placeholder = match ? match[1] : '😀';
+  });
+  document.getElementById('newCheckIcon').addEventListener('input', function() {
+    this.dataset.userEdited = this.value ? '1' : '';
+  });
+
+  document.getElementById('btnAddCheckItem').addEventListener('click', () => {
+    const icon = document.getElementById('newCheckIcon').value.trim() || '📒';
+    const label = document.getElementById('newCheckLabel').value.trim();
+    if (!label) { showToast('Digite um nome', 'error'); return; }
+    let group = document.getElementById('newCheckGroup').value;
+    if (group === '__novo') {
+      group = document.getElementById('newCheckGroupName').value.trim() || 'Outros';
+      const type = document.getElementById('newGroupType').value;
+      const goalRaw = parseInt(document.getElementById('newGroupGoal').value) || 0;
+      const goalDefaults = { food: 2000, exercise: 30, sleep: 8 };
+      const goal = goalRaw || goalDefaults[type] || 0;
+      if (type !== 'generic') setGroupMeta(group, { type, goal });
+    }
+    const cur = loadCheckItems();
+    cur.push({ id: 'custom_' + Date.now(), group, icon, label, type: 'check' });
+    saveCheckItems(cur);
+    renderList();
+    const iconEl = document.getElementById('newCheckIcon');
+    iconEl.value = ''; iconEl.dataset.userEdited = '';
+    document.getElementById('newCheckLabel').value = '';
+    showToast('Item adicionado!', 'success');
+  });
+
+  document.getElementById('btnSaveCheckItems').addEventListener('click', () => {
+    modal.remove();
+    renderCheckDaily();
+    showToast('Check diário atualizado!', 'success');
+  });
+
+  document.getElementById('btnCloseCheckEdit').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+function openCategoryPicker() {
+  const active = new Set(loadActiveCategories());
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.85);display:flex;align-items:flex-end;justify-content:center;';
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'background:#0f0f18;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:20px 20px 44px;border-top:1px solid rgba(255,255,255,.1);max-height:85vh;overflow-y:auto;';
+  sheet.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <span style="font-size:17px;font-weight:800;color:#fff">Adicionar categoria</span>
+      <button id="cpClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✏</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>`;
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+
+  function renderList() {
+    document.getElementById('cpList').innerHTML = PRESET_CATEGORIES.map(cat => {
+      const on = active.has(cat.name);
+      return `<div class="cp-row" data-name="${cat.name}" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:${on?cat.color+'18':'rgba(255,255,255,.04)'};border:1.5px solid ${on?cat.color+'55':'rgba(255,255,255,.07)'};cursor:pointer;transition:all .2s">
+        <span style="font-size:26px;min-width:32px;text-align:center">${cat.icon}</span>
+        <div style="flex:1">
+          <div style="font-weight:700;color:#fff;font-size:15px">${cat.name}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">${{food:'Kcal · refeições',sleep:'Horas dormidas',exercise:'Cronômetro',water:'Ingestão de água',generic:'Checks diários'}[cat.type]||''}</div>
+        </div>
+        <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${on?cat.color:'rgba(255,255,255,.2)'};background:${on?cat.color:'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .2s">${on?'✔':''}</div>
+      </div>`;
+    }).join('');
+    document.querySelectorAll('.cp-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const name = row.dataset.name;
+        if (active.has(name)) active.delete(name); else active.add(name);
+        saveActiveCategories([...active]);
+        renderList();
+        renderCheckDaily();
+      });
+    });
+  }
+  renderList();
+  overlay.addEventListener('click', e => { if(e.target===overlay) overlay.remove(); });
+  document.getElementById('cpClose').addEventListener('click', () => overlay.remove());
+}
+
+function renderCheckDaily() {
+  const todayFmt = new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' });
+  document.getElementById('checkDate').textContent = todayFmt.charAt(0).toUpperCase() + todayFmt.slice(1);
+
+  // Weekly overview progress (sum all categories done/total)
+  const active = loadActiveCategories();
+  const data = loadCheckData();
+  let totalItems = 0, doneItems = 0;
+  active.forEach(name => {
+    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    if (!cat) return;
+    cat.items.forEach(it => {
+      totalItems++;
+      if (it.type === 'water') { if ((data[it.id]||0) >= (it.goal||2500)) doneItems++; }
+      else { if (data[it.id]) doneItems++; }
+    });
+  });
+  document.getElementById('checkScore').textContent = `${doneItems}/${totalItems}`;
+  const pct = totalItems > 0 ? (doneItems / totalItems) * 100 : 0;
+  document.getElementById('checkProgressFill').style.width = pct + '%';
+
+  // Add Categorias button
+  if (!document.getElementById('checkEditBtn')) {
+    const hdr = document.getElementById('checkHeader');
+    if (hdr) {
+      const addBtn = document.createElement('button');
+      addBtn.id = 'checkEditBtn';
+      addBtn.className = 'check-edit-fab';
+      addBtn.textContent = '+ Categorias';
+      addBtn.addEventListener('click', openCategoryPicker);
+      hdr.appendChild(addBtn);
+    }
+  }
+
+  // Category card grid
+  const container = document.getElementById('checkGroups');
+  container.innerHTML = '';
+
+  if (active.length === 0) {
+    container.innerHTML = `<div style="text-align:center;color:rgba(255,255,255,.25);padding:40px 20px;font-size:14px">Nenhuma categoria adicionada.<br>Toque em + Categorias para começar.</div>`;
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:12px;';
+  container.appendChild(grid);
+
+  active.forEach(name => {
+    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    if (!cat) return;
+
+    // compute progress
+    let catDone = 0, catTotal = cat.items.length;
+    cat.items.forEach(it => {
+      if (it.type === 'water') { if ((data[it.id]||0) >= (it.goal||2500)) catDone++; }
+      else { if (data[it.id]) catDone++; }
+    });
+    const catPct = catTotal > 0 ? Math.round((catDone/catTotal)*100) : 0;
+    const meta = getGroupMeta(name);
+
+    const allDone = catTotal > 0 && catDone === catTotal;
+    const catChecked = !!data[`__cat_${name}`];
+    const isComplete = allDone || catChecked;
+
+    const card = document.createElement('div');
+    card.style.cssText = `position:relative;background:${isComplete ? cat.color+'18' : 'rgba(255,255,255,.04)'};border:1.5px solid ${isComplete ? cat.color+'66' : cat.color+'33'};border-radius:18px;padding:16px 14px 14px;cursor:pointer;transition:all .2s;`;
+    card.innerHTML = `
+      <button class="cat-delete-btn" data-name="${name}" style="position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.07);border:none;color:rgba(255,255,255,.3);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;padding:0;">−</button>
+      <div style="font-size:28px;margin-bottom:8px">${cat.icon}</div>
+      <div style="font-weight:800;font-size:13px;color:#fff;margin-bottom:6px">${cat.name}</div>
+      <div style="height:3px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;">
+        <div style="height:100%;width:${catPct}%;background:${cat.color};border-radius:99px;transition:width .3s;"></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+        <span style="font-size:11px;color:rgba(255,255,255,.35);">${catDone}/${catTotal} itens</span>
+        <button class="cat-check-btn" data-name="${name}" style="width:24px;height:24px;border-radius:50%;border:2px solid ${isComplete ? cat.color : 'rgba(255,255,255,.18)'};background:${isComplete ? cat.color : 'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;flex-shrink:0;transition:all .2s;padding:0;">${isComplete ? '✔' : ''}</button>
+      </div>`;
+
+    card.querySelector('.cat-delete-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      openDeleteCategoryPopup(name);
+    });
+    card.querySelector('.cat-check-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      const d2 = loadCheckData();
+      const wasChecked = !!d2[`__cat_${name}`];
+      d2[`__cat_${name}`] = wasChecked ? 0 : 1;
+      saveCheckData(d2);
+      if (!wasChecked) fireExplosion();
+      renderCheckDaily();
+    });
+    card.addEventListener('click', () => openCategoryDetail(name));
+    // entrada animada com delay por index
+    const idx = active.indexOf(name);
+    card.style.animationDelay = `${idx * 60}ms`;
+    card.classList.add('cat-card-anim');
+    grid.appendChild(card);
+  });
+}
+
+function openDeleteCategoryPopup(name) {
+  const cat = PRESET_CATEGORIES.find(c => c.name === name);
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;';
+  overlay.innerHTML = `
+    <div style="background:#0f0f18;border-radius:20px;border:1px solid rgba(255,255,255,.12);padding:28px 24px;width:min(88vw,340px);text-align:center;">
+      <div style="font-size:36px;margin-bottom:12px">${cat?.icon||'🧹'}</div>
+      <div style="font-size:17px;font-weight:800;color:#fff;margin-bottom:8px">Remover ${name}?</div>
+      <div style="font-size:13px;color:rgba(255,255,255,.4);margin-bottom:24px">Os dados de hoje serão mantidos, mas a categoria sumirá do seu check-in.</div>
+      <div style="display:flex;gap:10px;">
+        <button id="delCancel" style="flex:1;padding:12px;border:1.5px solid rgba(255,255,255,.12);background:transparent;color:rgba(255,255,255,.6);border-radius:12px;cursor:pointer;font-size:14px;">Cancelar</button>
+        <button id="delConfirm" style="flex:1;padding:12px;border:none;background:#ef4444;color:#fff;border-radius:12px;cursor:pointer;font-weight:800;font-size:14px;">Remover</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#delCancel').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('#delConfirm').addEventListener('click', () => {
+    const active = loadActiveCategories().filter(n => n !== name);
+    saveActiveCategories(active);
+    overlay.remove();
+    renderCheckDaily();
+  });
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+}
+
+function _cleanupDetailTimer(name) {
+  if (_groupTimerIntervals[name]) { clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name]; }
+}
+
+function openCategoryDetail(name) {
+  const cat = PRESET_CATEGORIES.find(c => c.name === name);
+  if (!cat) return;
+  const meta = getGroupMeta(name);
+  const data = loadCheckData();
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9200;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  function buildContent() {
+    const curMeta = getGroupMeta(name);
+    const curData = loadCheckData();
+
+    let widgetHtml = '';
+    if (cat.type === 'food') {
+      const goal = curMeta.goal || 2000;
+      const cur = cat.items.reduce((sum, it) => sum + (curData[`kcal_${it.id}`]||0), 0);
+      const pctK = Math.min(100, Math.round((cur/goal)*100));
+      const over = cur > goal;
+      widgetHtml = `
+        <div class="cat-detail-widget">
+          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">🔥 ${cur} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal} kcal</span></div>
+          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
+            <div style="height:100%;width:${pctK}%;background:${over?'#ef4444':cat.color};border-radius:99px;transition:width .3s;"></div>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta diária (kcal):</span>
+            <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:80px;font-size:13px;">
+          </div>
+          ${groupSparkline(name, goal)}
+        </div>`;
+    } else if (cat.type === 'exercise') {
+      const goal = curMeta.goal || 30;
+      const goalSecs = goal * 60;
+      const stored = getGroupValue(name);
+      const doneFlagKey = `__timerDone_${name}_${today()}`;
+      const done = !!localStorage.getItem(doneFlagKey);
+      const remaining = done ? 0 : (stored > 0 ? stored : goalSecs);
+      const mins = Math.floor(remaining/60), secs = remaining%60;
+      const pctE = done ? 100 : Math.min(100, Math.round(((goalSecs - remaining) / goalSecs) * 100));
+      const running = !!_groupTimerIntervals[name];
+      widgetHtml = `
+        <div class="cat-detail-widget">
+          <div style="font-size:28px;font-weight:900;color:${done?'#4ade80':cat.color};font-variant-numeric:tabular-nums" id="cdTimerDisplay">${done?'✔ Concluído':String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">${done?'':'restante'}</span></div>
+          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
+            <div style="height:100%;width:${pctE}%;background:${done?'#4ade80':cat.color};border-radius:99px;transition:width .3s;" id="cdTimerBar"></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button class="cat-w-btn cat-w-add" id="cdTimerToggle"${done?' disabled':''} style="${done?'opacity:.4;cursor:default':''}"> ${running?'⏸ Pausar':'■ Iniciar'}</button>
+            <button class="cat-w-btn" id="cdTimerReset">↻ Reiniciar</button>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (min):</span>
+            <input id="cdGoalInput" type="number" min="1" max="300" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:70px;font-size:13px;">
+          </div>
+          ${groupSparkline(name, goal*60)}
+        </div>`;
+    } else if (cat.type === 'sleep') {
+      const goal = curMeta.goal || 8;
+      const stored = getGroupValue(name);
+      const hrs = stored ? (stored/60).toFixed(1) : null;
+      widgetHtml = `
+        <div class="cat-detail-widget">
+          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">😴 ${hrs ? hrs+'h' : '—'} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal}h meta</span></div>
+          ${stored?`<div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;"><div style="height:100%;width:${Math.min(100,Math.round((stored/(goal*60))*100))}%;background:${cat.color};border-radius:99px;"></div></div>`:''}
+          <div style="margin-top:12px;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+              <span style="font-size:12px;color:rgba(255,255,255,.35);">Dormiu</span>
+              <input type="time" id="cdSleepFrom" value="22:00" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;font-size:13px;width:88px;">
+              <span style="font-size:12px;color:rgba(255,255,255,.35);">Acordou</span>
+              <input type="time" id="cdSleepTo" readonly style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.6);border-radius:8px;padding:5px 8px;font-size:13px;width:88px;cursor:default;" placeholder="auto">
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (horas):</span>
+            <input id="cdGoalInput" type="number" min="1" max="24" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:60px;font-size:13px;">
+          </div>
+          ${groupSparkline(name, goal*60)}
+        </div>`;
+    } else if (cat.type === 'water') {
+      const goal = curMeta.goal || 2500;
+      const waterItem = cat.items.find(i => i.type === 'water' || i.id === 'water');
+      const cur = waterItem ? (curData[waterItem.id]||0) : 0;
+      const pctW = Math.min(100, Math.round((cur/goal)*100));
+      widgetHtml = `
+        <div class="cat-detail-widget">
+          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">💪 ${cur} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal} ml</span></div>
+          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
+            <div style="height:100%;width:${pctW}%;background:${cat.color};border-radius:99px;transition:width .3s;"></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button class="cat-w-btn" id="cdWaterMinus">−250 ml</button>
+            <button class="cat-w-btn cat-w-add" id="cdWaterAdd">+250 ml</button>
+            <button class="cat-w-btn cat-w-add" id="cdWaterCustom">+ outro</button>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (ml):</span>
+            <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:80px;font-size:13px;">
+          </div>
+          ${groupSparkline(name, goal)}
+        </div>`;
+    }
+
+    // Check items
+    const checkRowsHtml = cat.items.filter(it => it.type !== 'water').map(it => {
+      if (cat.type === 'food') {
+        const kcal = curData[`kcal_${it.id}`] || 0;
+        const checked = kcal > 0;
+        return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);">
+          <span style="font-size:20px;min-width:24px;text-align:center">${it.icon}</span>
+          <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)'}">${it.label}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input class="cd-meal-kcal" data-meal="${it.id}" type="number" min="0" max="5000" placeholder="0" value="${kcal||''}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:4px 7px;width:64px;font-size:13px;text-align:right;">
+            <span style="font-size:11px;color:rgba(255,255,255,.3)">kcal</span>
+          </div>
+        </div>`;
+      }
+      const checked = !!curData[it.id];
+      return `<div class="cd-check-row${checked?' cd-checked':''}" data-id="${it.id}" style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
+        <span style="font-size:20px">${it.icon}</span>
+        <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.9)':'rgba(255,255,255,.6)'}">${it.label}</span>
+        <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${checked?'#4ade80':'rgba(255,255,255,.2)'};background:${checked?'#4ade8022':'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">${checked?'✔':''}</div>
+      </div>`;
+    }).join('');
+
+    return `
+      <div style="background:#0f0f18;border-radius:24px;border:1px solid ${cat.color}33;width:min(92vw,420px);max-height:88vh;overflow-y:auto;padding:0 0 24px;animation:popIn .25s cubic-bezier(.34,1.4,.64,1) both;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px">${cat.icon}</span>
+            <span style="font-size:18px;font-weight:800;color:#fff">${cat.name}</span>
+          </div>
+          <button id="cdClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">✏</button>
+        </div>
+        <div style="padding:0 20px;">
+          ${widgetHtml}
+          ${checkRowsHtml ? `<div style="margin-top:4px">${checkRowsHtml}</div>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // overlay backdrop — uma vez só, fora de attachEvents para não duplicar
+  overlay.addEventListener('click', e => { if (e.target === overlay) { _cleanupDetailTimer(name); overlay.remove(); } });
+
+  function attachEvents() {
+    document.getElementById('cdClose')?.addEventListener('click', () => { _cleanupDetailTimer(name); overlay.remove(); });
+
+    // salva meta ao sair do campo
+    document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
+      const v = parseInt(document.getElementById('cdGoalInput')?.value);
+      if (v > 0) { setGroupMeta(name, { goal: v }); rerender(); renderCheckDaily(); }
+    });
+
+    // exercise — countdown timer
+    document.getElementById('cdTimerToggle')?.addEventListener('click', () => {
+      if (_groupTimerIntervals[name]) { clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name]; rerender(); return; }
+      const goalSecs = (getGroupMeta(name).goal || 30) * 60;
+      let remaining = getGroupValue(name);
+      // se já foi concluído hoje, não iniciar de novo
+      const doneFlagKey = `__timerDone_${name}_${today()}`;
+      if (localStorage.getItem(doneFlagKey)) return;
+      if (remaining <= 0) remaining = goalSecs;
+      _groupTimerIntervals[name] = setInterval(() => {
+        remaining--;
+        setGroupValue(name, remaining);
+        const disp = document.getElementById('cdTimerDisplay');
+        const bar = document.getElementById('cdTimerBar');
+        if (remaining <= 0) {
+          clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
+          // salva goalSecs no histórico (concluído) e marca flag de done
+          const h = loadGroupHistory(); const todayStr = dateMinusDays(0);
+          if (!h[name]) h[name] = {}; h[name][todayStr] = goalSecs;
+          saveGroupHistory(h);
+          localStorage.setItem(doneFlagKey, '1');
+          setGroupValue(name, 0);
+          if (disp) { disp.childNodes[0].nodeValue = '✔ Concluído '; disp.style.color = '#4ade80'; }
+          if (bar) { bar.style.width = '100%'; bar.style.background = '#4ade80'; }
+          fireExplosion();
+          renderCheckDaily();
+          return;
+        }
+        const m = Math.floor(remaining/60), s = remaining%60;
+        if (disp) disp.childNodes[0].nodeValue = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} `;
+        if (bar) bar.style.width = Math.min(100, Math.round(((goalSecs-remaining)/goalSecs)*100)) + '%';
+      }, 1000);
+      rerender();
+    });
+    document.getElementById('cdTimerReset')?.addEventListener('click', () => {
+      clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
+      localStorage.removeItem(`__timerDone_${name}_${today()}`);
+      setGroupValue(name, 0); rerender(); renderCheckDaily();
+    });
+
+    // sleep — auto-calculate wake time from sleep time + goal (sem closures stale)
+    function calcWakeTime() {
+      const fromEl = document.getElementById('cdSleepFrom');
+      const toEl = document.getElementById('cdSleepTo');
+      if (!fromEl || !fromEl.value) return;
+      const goalH = parseInt(document.getElementById('cdGoalInput')?.value) || (getGroupMeta(name).goal || 8);
+      const [h, m] = fromEl.value.split(':').map(Number);
+      const totalMins = h * 60 + m + goalH * 60;
+      const wakeH = Math.floor(totalMins / 60) % 24;
+      const wakeM = totalMins % 60;
+      if (toEl) toEl.value = `${String(wakeH).padStart(2,'0')}:${String(wakeM).padStart(2,'0')}`;
+    }
+    document.getElementById('cdSleepFrom')?.addEventListener('input', calcWakeTime);
+    calcWakeTime();
+
+    // salva sono ao confirmar hora
+    document.getElementById('cdSleepFrom')?.addEventListener('change', () => {
+      calcWakeTime();
+      const from = document.getElementById('cdSleepFrom')?.value;
+      const to = document.getElementById('cdSleepTo')?.value;
+      if (from && to) {
+        const [h1,m1] = from.split(':').map(Number);
+        const [h2,m2] = to.split(':').map(Number);
+        let mins = (h2*60+m2)-(h1*60+m1); if(mins<0)mins+=24*60;
+        setGroupValue(name, mins);
+        rerender(); renderCheckDaily();
+      }
+    });
+
+    // water
+    document.getElementById('cdWaterMinus')?.addEventListener('click', () => {
+      const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
+      if (wi) { const d2=loadCheckData(); d2[wi.id]=Math.max(0,(d2[wi.id]||0)-250); saveCheckData(d2); }
+      rerender();
+    });
+    document.getElementById('cdWaterAdd')?.addEventListener('click', () => {
+      const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
+      if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+250; saveCheckData(d2); }
+      rerender();
+    });
+    document.getElementById('cdWaterCustom')?.addEventListener('click', () => {
+      const ml = parseInt(prompt('Adicionar quantos ml?')||'0');
+      if (ml > 0) {
+        const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
+        if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); }
+      }
+      rerender();
+    });
+
+    // meal kcal inputs (food type)
+    overlay.querySelectorAll('.cd-meal-kcal').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const mealId = inp.dataset.meal;
+        const v = parseInt(inp.value) || 0;
+        const d2 = loadCheckData();
+        d2[`kcal_${mealId}`] = v;
+        // total kcal = soma de todas as refeições desta categoria
+        const total = cat.items.reduce((sum, it) => sum + (it.id === mealId ? v : (d2[`kcal_${it.id}`]||0)), 0);
+        setGroupValue(name, total);
+        saveCheckData(d2);
+        rerender();
+        renderCheckDaily();
+      });
+    });
+
+    // check rows
+    overlay.querySelectorAll('.cd-check-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const id = row.dataset.id;
+        const d2 = loadCheckData();
+        d2[id] = d2[id] ? 0 : 1;
+        saveCheckData(d2);
+        rerender();
+        renderCheckDaily();
+      });
+    });
+  }
+
+  function createContent() {
+    const div = document.createElement('div');
+    div.innerHTML = buildContent();
+    return div.firstElementChild;
+  }
+
+  function rerender() {
+    // limpa conteúdo e recria — o listener do overlay (backdrop) já está instalado e não é removido
+    overlay.innerHTML = '';
+    overlay.appendChild(createContent());
+    attachEvents();
+  }
+
+  overlay.appendChild(createContent());
+  document.body.appendChild(overlay);
+  attachEvents();
+  // limpeza ao fechar via rerender (o overlay.addEventListener está acima de attachEvents)
+}
+
+// ===================== SOS =====================
+let _sosLevel = 0;
+let _breathInterval = null;
+let _breathRunning = false;
+let _groundActive = false;
+let _groundStepIdx = 0;
+let _sosInited = false;
+
+const BREATH_TECHNIQUES = {
+  '478': {
+    name: '4-7-8', label: 'Relaxamento profundo',
+    phases: [
+      { name: 'Inspire', dur: 4, instr: 'Inspire devagar pelo nariz' },
+      { name: 'Segure', dur: 7, instr: 'Segure o ar com calma' },
+      { name: 'Expire', dur: 8, instr: 'Expire lentamente pela boca' },
+    ]
+  },
+  'box': {
+    name: 'Box Breathing', label: 'Foco e controle',
+    phases: [
+      { name: 'Inspire', dur: 4, instr: 'Inspire pelo nariz' },
+      { name: 'Segure', dur: 4, instr: 'Segure o ar' },
+      { name: 'Expire', dur: 4, instr: 'Expire pela boca' },
+      { name: 'Segure', dur: 4, instr: 'Segure vazio' },
+    ]
+  },
+  'calm': {
+    name: '2-4', label: 'Alívio rápido',
+    phases: [
+      { name: 'Inspire', dur: 2, instr: 'Inspire rápido pelo nariz' },
+      { name: 'Expire', dur: 4, instr: 'Expire devagar pela boca' },
+    ]
+  }
+};
+
+const GROUND_STEPS = [
+  { num: 5, sense: '👁 Visão',   prompt: 'Nomeie <strong>5 coisas</strong> que você consegue <strong>ver</strong> agora', examples: 'Ex: a parede, sua mão, uma janela, a tela, uma cadeira' },
+  { num: 4, sense: '✋ Tato',    prompt: 'Sinta <strong>4 coisas</strong> que você consegue <strong>tocar</strong> ou sentir', examples: 'Ex: a textura da roupa, o chão, o calor da mão, a cadeira' },
+  { num: 3, sense: '👂 Audição', prompt: 'Ouça <strong>3 sons</strong> que existem <strong>agora</strong> ao redor', examples: 'Ex: o ventilador, passos, a rua, sua própria respiração' },
+  { num: 2, sense: '👃 Olfato',  prompt: 'Perceba <strong>2 cheiros</strong> que você consegue <strong>sentir</strong>', examples: 'Ex: o ar, seu desodorante, comida, café — pode ser leve' },
+  { num: 1, sense: '👅 Paladar', prompt: 'Perceba <strong>1 sabor</strong> na sua boca <strong>agora</strong>', examples: 'Ex: o gosto de água, de café, o sabor neutro da boca' },
+];
+
+const SOS_LEVEL_MSGS = {
+  low:  'Você está um pouco agitado. Respiração e ancoragem vão ajudar.',
+  mid:  'A ansiedade está presente. Vamos trabalhar com ela juntos — com calma.',
+  high: 'Crise intensa. Foque só na respiração agora. Um segundo de cada vez.',
+};
+
+function initSos() {
+  if (_sosInited) return;
+  _sosInited = true;
+
+  // ---- Sem energia ----
+  document.getElementById('btnSosNoEnergy').addEventListener('click', () => {
+    document.getElementById('sosNoEnergyOverlay').style.display = 'flex';
+  });
+  document.getElementById('btnNoEnergyClose').addEventListener('click', () => {
+    document.getElementById('sosNoEnergyOverlay').style.display = 'none';
+  });
+  document.querySelectorAll('.sos-neoption').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.sos-neoption').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      const action = b.dataset.action;
+      document.getElementById('noEnergyTask60').style.display = action === 'task60' ? '' : 'none';
+      if (action !== 'task60') {
+        const msgs = { water: '✏ Ótimo. Um copo d\'água já é cuidado.', window: '✏ Ar fresco. Isso importa.', rest: '✏ Descanso sem culpa é produtivo.' };
+        showToast(msgs[action] || '', 'success');
+        setTimeout(() => { document.getElementById('sosNoEnergyOverlay').style.display = 'none'; }, 1800);
+      }
+    });
+  });
+  let _task60Interval = null;
+  document.getElementById('btnTask60Start').addEventListener('click', () => {
+    const timer = document.getElementById('task60Timer');
+    const count = document.getElementById('task60Count');
+    document.getElementById('btnTask60Start').style.display = 'none';
+    timer.style.display = '';
+    let sec = 60;
+    count.textContent = sec;
+    _task60Interval = setInterval(() => {
+      sec--;
+      count.textContent = sec;
+      if (sec <= 0) {
+        clearInterval(_task60Interval);
+        count.textContent = '✏';
+        setTimeout(() => {
+          document.getElementById('sosNoEnergyOverlay').style.display = 'none';
+          showToast('60 segundos completos. Você fez!', 'success');
+        }, 1200);
+      }
+    }, 1000);
+  });
+
+  // ---- Level buttons ----
+  document.querySelectorAll('.sos-lvl').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sos-lvl').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      _sosLevel = parseInt(btn.dataset.lvl);
+      const desc = document.getElementById('sosLevelDesc');
+      const sug = document.getElementById('sosSuggestion');
+      if (_sosLevel <= 3) {
+        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.low}`;
+        desc.style.color = '#4ade80';
+        sug.style.display = '';
+        sug.innerHTML = `<span class="sug-icon">💪</span> Que tal o <strong>Próximo passo mínimo</strong> ou verificar <strong>O que realmente importa hoje</strong>?`;
+        sug.className = 'sos-suggestion sug-low';
+      } else if (_sosLevel <= 6) {
+        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.mid}`;
+        desc.style.color = '#fbbf24';
+        sug.style.display = '';
+        sug.innerHTML = `<span class="sug-icon">💪</span> Sugerimos começar pelo <strong>Descarregar a cabeça</strong> ou <strong>Casa no mínimo viável</strong>.`;
+        sug.className = 'sos-suggestion sug-mid';
+        openSosCard('braindump');
+      } else {
+        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.high}`;
+        desc.style.color = '#f87171';
+        sug.style.display = '';
+        sug.innerHTML = `<span class="sug-icon">🚗</span> Nível alto. Respira primeiro — a <strong>Respiração guiada</strong> ou <strong>Ancoragem</strong> vão ajudar agora.`;
+        sug.className = 'sos-suggestion sug-high';
+        openSosCard('breath');
+      }
+    });
+  });
+
+  // ---- SOS Card Popup ----
+  // Garante que o popup existe
+  if (!document.getElementById('sosCardPopup')) {
+    const pop = document.createElement('div');
+    pop.id = 'sosCardPopup';
+    pop.className = 'sos-card-popup';
+    pop.innerHTML = `
+      <div class="scp-backdrop" id="scpBackdrop"></div>
+      <div class="scp-sheet" id="scpSheet">
+        <div class="scp-handle"></div>
+        <div class="scp-header">
+          <div class="scp-title" id="scpTitle"></div>
+          <button class="scp-close" id="scpClose">✏</button>
+        </div>
+        <div class="scp-body" id="scpBody"></div>
+      </div>`;
+    document.body.appendChild(pop);
+    document.getElementById('scpBackdrop').addEventListener('click', () => window.closeSosPopup && window.closeSosPopup());
+    document.getElementById('scpClose').addEventListener('click', () => window.closeSosPopup && window.closeSosPopup());
+  }
+
+  const CARD_TITLES = {
+    breath: '🍽 Respiração guiada', ground: '⚔ Ancoragem 5-4-3-2-1',
+    ignis: '🔥 Falar com Ignis', minstep: '🍽 Próximo passo mínimo',
+    braindump: '🍽 Descarregar a cabeça', house: '🍽 Casa no mínimo viável',
+    priority: '🎯 O que realmente importa hoje?'
+  };
+  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', ignis:'sosIgnisBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', house:'sosHouseBody', priority:'sosPriorityBody' };
+
+  // guarda { parent, nextSibling } para devolver o body ao fechar
+  const _bodyOrigin = {};
+
+  function openSosCard(card) {
+    window.closeSosPopup && window.closeSosPopup();
+    const body = document.getElementById(BODY_MAP[card]);
+    if (!body) return;
+    document.getElementById('scpTitle').textContent = CARD_TITLES[card] || card;
+    // salva posição original
+    _bodyOrigin[card] = { parent: body.parentNode, next: body.nextSibling };
+    const scpBody = document.getElementById('scpBody');
+    scpBody.innerHTML = '';
+    scpBody.appendChild(body);
+    body.style.removeProperty('display');
+    document.getElementById('sosCardPopup').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (card === 'ignis' && document.getElementById('sosIgnisMsgs').children.length === 0) {
+      sosSendMessage('O usuário acabou de abrir o chat de suporte emocional. Dê uma saudação acolhedora e breve, perguntando como ele está agora.', true);
+    }
+  }
+
+  window.closeSosPopup = function() {
+    const pop = document.getElementById('sosCardPopup');
+    if (!pop || !pop.classList.contains('open')) return;
+    // devolve cada body ao seu lugar
+    Object.entries(BODY_MAP).forEach(([card, id]) => {
+      const body = document.getElementById(id);
+      const origin = _bodyOrigin[card];
+      if (body && origin) {
+        origin.parent.insertBefore(body, origin.next || null);
+        body.style.display = 'none';
+        delete _bodyOrigin[card];
+      }
+    });
+    pop.classList.remove('open');
+    document.getElementById('scpBody').innerHTML = '';
+    document.body.style.overflow = '';
+  };
+
+  // Card toggles ↑ abrem popup
+  document.querySelectorAll('.sos-card-toggle').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); openSosCard(btn.dataset.card); });
+  });
+  document.querySelectorAll('.sos-card-header').forEach(h => {
+    h.style.cursor = 'pointer';
+    h.addEventListener('click', e => {
+      if (e.target.closest('.sos-card-toggle')) return;
+      const card = h.closest('.sos-card')?.querySelector('.sos-card-toggle')?.dataset.card;
+      if (card) openSosCard(card);
+    });
+  });
+
+  // ---- Breathing ----
+  let _breathTech = '478';
+  document.querySelectorAll('.breath-tech').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.breath-tech').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      _breathTech = b.dataset.tech;
+      stopBreath();
+    });
+  });
+
+  document.getElementById('btnStartBreath').addEventListener('click', () => startBreath(_breathTech));
+  document.getElementById('btnStopBreath').addEventListener('click', stopBreath);
+
+  function startBreath(tech) {
+    stopBreath();
+    _breathRunning = true;
+    document.getElementById('btnStartBreath').style.display = 'none';
+    document.getElementById('btnStopBreath').style.display = '';
+    const technique = BREATH_TECHNIQUES[tech];
+    let phaseIdx = 0, count = 0, cycles = 0;
+    const circle = document.getElementById('breathCircle');
+    const phaseEl = document.getElementById('breathPhase');
+    const countEl = document.getElementById('breathCount');
+    const instrEl = document.getElementById('breathInstruction');
+    const cyclesEl = document.getElementById('breathCycles');
+
+    function nextPhase() {
+      if (!_breathRunning) return;
+      const phase = technique.phases[phaseIdx];
+      phaseEl.textContent = phase.name;
+      instrEl.textContent = phase.instr;
+      count = phase.dur;
+      countEl.textContent = count;
+
+      // Circle animation
+      circle.className = 'breath-circle';
+      void circle.offsetWidth;
+      if (phase.name === 'Inspire') circle.classList.add('breath-expand');
+      else if (phase.name === 'Expire') circle.classList.add('breath-contract');
+      else circle.classList.add('breath-hold');
+
+      _breathInterval = setInterval(() => {
+        if (!_breathRunning) { clearInterval(_breathInterval); return; }
+        count--;
+        countEl.textContent = count;
+        if (count <= 0) {
+          clearInterval(_breathInterval);
+          phaseIdx = (phaseIdx + 1) % technique.phases.length;
+          if (phaseIdx === 0) {
+            cycles++;
+            cyclesEl.innerHTML = '■'.repeat(cycles) + '<span style="color:rgba(255,255,255,.2)">■'.repeat(Math.max(0, 4-cycles)) + '</span>';
+            if (cycles >= 4) { stopBreath(); instrEl.textContent = '✏ Exercício completo. Como você está?'; return; }
+          }
+          setTimeout(nextPhase, 300);
+        }
+      }, 1000);
+    }
+    nextPhase();
+  }
+
+  function stopBreath() {
+    _breathRunning = false;
+    clearInterval(_breathInterval);
+    document.getElementById('btnStartBreath').style.display = '';
+    document.getElementById('btnStopBreath').style.display = 'none';
+    document.getElementById('breathPhase').textContent = 'Preparar';
+    document.getElementById('breathCount').textContent = '—';
+    document.getElementById('breathCircle').className = 'breath-circle';
+  }
+
+  // ---- Grounding ----
+  document.getElementById('btnGroundStart').addEventListener('click', () => {
+    _groundActive = true;
+    _groundStepIdx = 0;
+    document.getElementById('btnGroundStart').style.display = 'none';
+    document.getElementById('btnGroundNext').style.display = '';
+    renderGroundStep();
+  });
+
+  document.getElementById('btnGroundNext').addEventListener('click', () => {
+    _groundStepIdx++;
+    if (_groundStepIdx >= GROUND_STEPS.length) {
+      document.getElementById('groundStep').innerHTML = `
+        <div class="ground-complete">
+          <div style="font-size:48px">✏</div>
+          <div style="font-size:18px;font-weight:700;color:#4ade80;margin:8px 0">Você voltou para o presente</div>
+          <div style="font-size:14px;color:rgba(255,255,255,.7)">A ancoragem funcionou. Respira. Você está bem.</div>
+        </div>`;
+      document.getElementById('btnGroundNext').style.display = 'none';
+      document.getElementById('btnGroundStart').textContent = '↻ Repetir';
+      document.getElementById('btnGroundStart').style.display = '';
+      _groundActive = false;
+      _groundStepIdx = 0;
+    } else {
+      renderGroundStep();
+    }
+  });
+
+  function renderGroundStep() {
+    const step = GROUND_STEPS[_groundStepIdx];
+    document.getElementById('groundNum').textContent = step.num;
+    document.getElementById('groundSense').textContent = step.sense;
+    document.getElementById('groundPrompt').innerHTML = step.prompt;
+    document.getElementById('groundExamples').textContent = step.examples;
+    // Progress dots
+    document.getElementById('groundProgress').innerHTML =
+      GROUND_STEPS.map((_, i) => `<span class="ground-dot${i < _groundStepIdx ? ' done' : i === _groundStepIdx ? ' active' : ''}"></span>`).join('');
+  }
+
+  // ---- Ignis SOS ----
+  document.getElementById('sosIgnisQuick').querySelectorAll('.sos-quick-btn').forEach(b => {
+    b.addEventListener('click', () => sosSendMessage(b.dataset.msg));
+  });
+  document.getElementById('btnSosSend').addEventListener('click', () => {
+    const inp = document.getElementById('sosIgnisInput');
+    const msg = inp.value.trim();
+    if (msg) { sosSendMessage(msg); inp.value = ''; }
+  });
+  document.getElementById('sosIgnisInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('btnSosSend').click(); }
+  });
+
+  // ---- Brain Dump ----
+  document.getElementById('btnBrainDumpAsk').addEventListener('click', async () => {
+    const text = document.getElementById('brainDumpInput').value.trim();
+    if (!text) { showToast('Escreva algo primeiro', 'error'); return; }
+    const btn = document.getElementById('btnBrainDumpAsk');
+    const result = document.getElementById('brainDumpResult');
+    btn.disabled = true; btn.textContent = 'Analisando...';
+    result.style.display = 'none';
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: `O usuário jogou tudo que está na cabeça dele: "${text}". Analise com calma e identifique o que realmente importa hoje versus o que é ansiedade criando urgência falsa. Seja direto, acolhedor e específico. Máx 3 itens reais.`, mode: 'braindump', sosLevel: _sosLevel||5 })
+      });
+      const d = await r.json();
+      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
+      result.style.display = '';
+    } catch(e) { result.innerHTML = `<div class="minstep-card">Foque em uma coisa só. O resto pode esperar.</div>`; result.style.display = ''; }
+    btn.disabled = false; btn.textContent = '✨ O Ignis analisa o que realmente importa hoje';
+  });
+  document.getElementById('btnBrainDumpClear').addEventListener('click', () => {
+    document.getElementById('brainDumpInput').value = '';
+    document.getElementById('brainDumpResult').style.display = 'none';
+  });
+
+  // ---- Casa no mínimo viável ----
+  document.querySelectorAll('.house-task').forEach(b => {
+    b.addEventListener('click', () => {
+      b.dataset.done = 'true';
+      b.classList.add('house-task-done');
+      b.disabled = true;
+      const all = document.querySelectorAll('.house-task');
+      const allDone = [...all].every(x => x.dataset.done === 'true');
+      if (allDone) document.getElementById('houseDoneMsg').style.display = '';
+    });
+  });
+
+  // ---- O que realmente importa hoje ----
+  document.getElementById('btnPriorityAsk').addEventListener('click', async () => {
+    const text = document.getElementById('priorityInput').value.trim();
+    if (!text) { showToast('Descreva o que parece urgente', 'error'); return; }
+    const btn = document.getElementById('btnPriorityAsk');
+    const result = document.getElementById('priorityResult');
+    btn.disabled = true; btn.textContent = 'Analisando...';
+    result.style.display = 'none';
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: `O usuário sente que está atrasado nessas coisas: "${text}". Ajude a separar o que é genuinamente urgente hoje do que é ansiedade disfarçada de urgência. Identifique no máximo 2 coisas que realmente precisam de atenção hoje, e diga claramente que o resto pode esperar. Tom calmo, sem julgamento.`, mode: 'priority', sosLevel: _sosLevel||5 })
+      });
+      const d = await r.json();
+      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
+      result.style.display = '';
+    } catch(e) { result.innerHTML = `<div class="minstep-card">Uma coisa de cada vez. Qual é a mais importante agora?</div>`; result.style.display = ''; }
+    btn.disabled = false; btn.textContent = '🔥 O que realmente precisa de mim hoje?';
+  });
+
+  // ---- Min Step ----
+  document.getElementById('btnGenMinStep').addEventListener('click', genMinStep);
+}
+
+function sosMsgBubble(text, isUser) {
+  const msgs = document.getElementById('sosIgnisMsgs');
+  const div = document.createElement('div');
+  div.className = isUser ? 'sos-msg sos-msg-user' : 'sos-msg sos-msg-ignis';
+  div.innerHTML = isUser ? esc(text) : `<img src="ignite-mascot.png" class="sos-ignis-avatar" alt="Ignis"> <span class="sos-msg-bubble">${text}</span>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+async function sosSendMessage(text, silent = false) {
+  if (!silent) sosMsgBubble(text, true);
+  const typingDiv = sosMsgBubble('<span class="typing-dots"><span>.</span><span>.</span><span>.</span></span>', false);
+  try {
+    const level = _sosLevel || 5;
+    const r = await fetch('/api/sos', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ message: text, mode: 'sos', sosLevel: level })
+    });
+    const d = await r.json();
+    typingDiv.querySelector('.sos-msg-bubble').innerHTML = formatMsg(d.reply || 'Estou aqui com você.');
+  } catch(e) {
+    typingDiv.querySelector('.sos-msg-bubble').textContent = 'Estou aqui. Respira comigo.';
+  }
+}
+
+async function genMinStep() {
+  const btn = document.getElementById('btnGenMinStep');
+  const result = document.getElementById('minStepResult');
+  const loading = document.getElementById('minStepLoading');
+  btn.disabled = true;
+  loading.style.display = '';
+  result.innerHTML = '';
+  const goalsCtx = goals.slice(0,5).map(g => g.name).join(', ') || 'nenhuma meta cadastrada';
+  try {
+    const r = await fetch('/api/sos', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ message: `Minhas metas são: ${goalsCtx}. Estou em crise de ansiedade nível ${_sosLevel||5}/10 e preciso de apenas UM passo mínimo de no máximo 2 minutos que eu consiga fazer AGORA mesmo travado. Seja muito específico e simples.`, mode: 'minstep', sosLevel: _sosLevel||5 })
+    });
+    const d = await r.json();
+    result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply || 'Respire por 30 segundos. Só isso.')}</div>`;
+  } catch(e) {
+    result.innerHTML = `<div class="minstep-card">Pegue um copo d'água. Só isso. Um passo de cada vez.</div>`;
+  }
+  loading.style.display = 'none';
+  btn.disabled = false;
+}
+
+// ---- Init ----
+loadGoals();
+checkAndShowReport();
+

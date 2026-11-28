@@ -1,0 +1,690 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IGNITE â€” NÃ£o Desista</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ff6b00">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css?v=56">
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo"><span class="logo-flame">ðŸ”¥</span><span class="logo-text">IGNITE</span></div>
+    <div class="header-stats">
+      <div class="stat-pill"><span id="statGoals">0</span> metas</div>
+      <div class="stat-pill flame-pill"><span id="statToday">0</span> hoje</div>
+      <div class="stat-pill"><span id="statAvg">0</span> streak mÃ©dio</div>
+    </div>
+    <button class="btn-report-header" id="btnOpenReport" title="RelatÃ³rio do Ignis">ðŸ“Š RelatÃ³rio</button>
+    <button class="btn-ofensiva-global" id="btnOfensivaGlobal" title="Iniciar Ofensiva">âš”ï¸ Ofensiva</button>
+    <button class="btn-add" id="btnAdd">+ Nova Meta</button>
+  </div>
+</header>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="bnav-btn active" data-tab="metas">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+    </svg>
+    <span>Metas</span>
+  </button>
+  <button class="bnav-btn" data-tab="check">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+    </svg>
+    <span>Check</span>
+  </button>
+  <button class="bnav-btn bnav-sos" data-tab="sos">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    <span>SOS</span>
+  </button>
+</nav>
+
+<!-- Main -->
+<main class="main" id="tabMetas">
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-flame">ðŸ”¥</div>
+    <h2>Acenda sua primeira chama</h2>
+    <p>Cada grande conquista comeÃ§a com uma decisÃ£o.<br>Qual serÃ¡ a sua?</p>
+    <button class="btn-primary" id="btnAddEmpty">Criar minha primeira meta</button>
+  </div>
+  <div class="goals-grid" id="goalsGrid"></div>
+</main>
+
+<!-- ===== ABA CHECK DIÃRIO ===== -->
+<section class="main check-section" id="tabCheck" style="display:none">
+  <div class="check-header" id="checkHeader">
+    <div class="check-date" id="checkDate"></div>
+    <div class="check-score" id="checkScore">0/0</div>
+  </div>
+  <div class="check-progress-wrap">
+    <div class="check-progress-bar"><div class="check-progress-fill" id="checkProgressFill"></div></div>
+  </div>
+  <div class="check-groups" id="checkGroups"></div>
+</section>
+
+<!-- ===== ABA SOS ===== -->
+<section class="main sos-section" id="tabSos" style="display:none">
+
+  <!-- Header -->
+  <div class="sos-header">
+    <div class="sos-title">Estou aqui com vocÃª</div>
+    <p class="sos-subtitle">Respira. VocÃª nÃ£o precisa resolver tudo agora.<br>SÃ³ o prÃ³ximo segundo importa.</p>
+
+    <!-- BotÃ£o sem energia (atalho rÃ¡pido) -->
+    <button class="sos-noenergy-btn" id="btnSosNoEnergy">
+      <span>ðŸ˜¶ Sem energia / sem vontade hoje</span>
+      <span class="sos-noenergy-sub">Clique para um caminho mais leve</span>
+    </button>
+
+    <!-- Escala de crise -->
+    <div class="sos-level-wrap">
+      <div class="sos-level-label">Como vocÃª estÃ¡ agora? (opcional)</div>
+      <div class="sos-level-btns" id="sosLevelBtns">
+        <button class="sos-lvl" data-lvl="1">1</button>
+        <button class="sos-lvl" data-lvl="2">2</button>
+        <button class="sos-lvl" data-lvl="3">3</button>
+        <button class="sos-lvl" data-lvl="4">4</button>
+        <button class="sos-lvl" data-lvl="5">5</button>
+        <button class="sos-lvl" data-lvl="6">6</button>
+        <button class="sos-lvl" data-lvl="7">7</button>
+        <button class="sos-lvl" data-lvl="8">8</button>
+        <button class="sos-lvl" data-lvl="9">9</button>
+        <button class="sos-lvl" data-lvl="10">10</button>
+      </div>
+      <div class="sos-level-desc" id="sosLevelDesc">1 = calmo &nbsp;|&nbsp; 10 = crise total</div>
+    </div>
+
+    <!-- SugestÃ£o automÃ¡tica por nÃ­vel -->
+    <div class="sos-suggestion" id="sosSuggestion" style="display:none"></div>
+  </div>
+
+  <!-- Cards -->
+  <div class="sos-cards" id="sosCards">
+
+    <!-- RespiraÃ§Ã£o -->
+    <div class="sos-card" id="sosCardBreath">
+      <div class="sos-card-header" data-toggle="breath">
+        <span class="sos-card-icon">ðŸ«</span>
+        <div>
+          <div class="sos-card-title">RespiraÃ§Ã£o guiada</div>
+          <div class="sos-card-desc">Regula o sistema nervoso em 2 minutos</div>
+        </div>
+        <button class="sos-card-toggle" data-card="breath">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosBreathBody" style="display:none">
+        <div class="breath-technique-sel">
+          <button class="breath-tech active" data-tech="478">4-7-8</button>
+          <button class="breath-tech" data-tech="box">Box</button>
+          <button class="breath-tech" data-tech="calm">AlÃ­vio rÃ¡pido</button>
+        </div>
+        <div class="breath-circle-wrap">
+          <div class="breath-circle" id="breathCircle">
+            <div class="breath-circle-inner">
+              <div class="breath-phase" id="breathPhase">Preparar</div>
+              <div class="breath-count" id="breathCount">â€”</div>
+            </div>
+          </div>
+        </div>
+        <div class="breath-instruction" id="breathInstruction">Escolha uma tÃ©cnica e inicie</div>
+        <div class="breath-actions">
+          <button class="btn-sos-action" id="btnStartBreath">â–¶ Iniciar</button>
+          <button class="btn-sos-action btn-sos-sec" id="btnStopBreath" style="display:none">â–  Parar</button>
+        </div>
+        <div class="breath-cycles" id="breathCycles"></div>
+      </div>
+    </div>
+
+    <!-- Ancoragem 5-4-3-2-1 -->
+    <div class="sos-card" id="sosCardGround">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">âš“</span>
+        <div>
+          <div class="sos-card-title">Ancoragem 5-4-3-2-1</div>
+          <div class="sos-card-desc">Para a espiral de pensamentos em minutos</div>
+        </div>
+        <button class="sos-card-toggle" data-card="ground">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosGroundBody" style="display:none">
+        <div class="ground-step" id="groundStep">
+          <div class="ground-num" id="groundNum">5</div>
+          <div class="ground-sense" id="groundSense">ðŸ‘ï¸ VisÃ£o</div>
+          <div class="ground-prompt" id="groundPrompt">Nomeie <strong>5 coisas</strong> que vocÃª consegue <strong>ver</strong> agora</div>
+          <div class="ground-examples" id="groundExamples">Ex: a parede, sua mÃ£o, uma janela, a tela, uma cadeira</div>
+        </div>
+        <div class="ground-actions">
+          <button class="btn-sos-action" id="btnGroundStart">â–¶ Iniciar</button>
+          <button class="btn-sos-action" id="btnGroundNext" style="display:none">PrÃ³ximo â†’</button>
+        </div>
+        <div class="ground-progress" id="groundProgress"></div>
+      </div>
+    </div>
+
+    <!-- Brain Dump -->
+    <div class="sos-card" id="sosCardBrainDump">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">ðŸ§ </span>
+        <div>
+          <div class="sos-card-title">Descarregar a cabeÃ§a</div>
+          <div class="sos-card-desc">Jogue tudo para fora â€” sem obrigaÃ§Ã£o de resolver</div>
+        </div>
+        <button class="sos-card-toggle" data-card="braindump">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosBrainDumpBody" style="display:none">
+        <p class="sos-brain-tip">Escreva tudo que estÃ¡ gritando na sua cabeÃ§a agora. PendÃªncias, medos, boletos, coisas atrasadas, bagunÃ§a. SÃ³ tirar do campo de visÃ£o jÃ¡ alivia.</p>
+        <textarea class="sos-brain-input" id="brainDumpInput" placeholder="Vai jogando tudo aqui..." rows="5"></textarea>
+        <div class="sos-brain-actions">
+          <button class="btn-sos-action" id="btnBrainDumpAsk">âœ¨ O Ignis analisa o que realmente importa hoje</button>
+          <button class="btn-sos-sec-plain" id="btnBrainDumpClear">Limpar</button>
+        </div>
+        <div class="sos-brain-result" id="brainDumpResult" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Casa no mÃ­nimo viÃ¡vel -->
+    <div class="sos-card" id="sosCardHouse">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">ðŸ </span>
+        <div>
+          <div class="sos-card-title">Casa no mÃ­nimo viÃ¡vel</div>
+          <div class="sos-card-desc">3 a 5 minutos. SÃ³ o suficiente para respirar melhor</div>
+        </div>
+        <button class="sos-card-toggle" data-card="house">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosHouseBody" style="display:none">
+        <p class="sos-brain-tip">NÃ£o Ã© para arrumar a casa. Ã‰ para tirar o peso visual de pelo menos um canto.</p>
+        <div class="house-tasks" id="houseTasks">
+          <button class="house-task" data-done="false">ðŸ—‘ Jogar sÃ³ o lixo visÃ­vel fora</button>
+          <button class="house-task" data-done="false">ðŸ¥¤ Recolher copos e louÃ§a para a pia</button>
+          <button class="house-task" data-done="false">ðŸ›‹ Arrumar sÃ³ o sofÃ¡ ou a cama</button>
+          <button class="house-task" data-done="false">ðŸ“¦ Empilhar as coisas do chÃ£o em um canto</button>
+          <button class="house-task" data-done="false">ðŸªŸ Abrir uma janela por 2 minutos</button>
+        </div>
+        <div class="house-done-msg" id="houseDoneMsg" style="display:none">
+          <div style="font-size:32px">âœ…</div>
+          <div style="font-weight:700;color:#4ade80;margin:4px 0">Feito. Isso importa.</div>
+          <div style="font-size:13px;color:rgba(255,255,255,.5)">VocÃª cuidou do ambiente. Pode descansar agora.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- O que realmente importa hoje -->
+    <div class="sos-card" id="sosCardPriority">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">ðŸŽ¯</span>
+        <div>
+          <div class="sos-card-title">O que realmente importa hoje?</div>
+          <div class="sos-card-desc">Separa urgÃªncia real de ansiedade disfarÃ§ada</div>
+        </div>
+        <button class="sos-card-toggle" data-card="priority">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosPriorityBody" style="display:none">
+        <p class="sos-brain-tip">Liste o que parece urgente agora. O Ignis vai ajudar a separar o que Ã© real do que Ã© a ansiedade criando urgÃªncia.</p>
+        <textarea class="sos-brain-input" id="priorityInput" placeholder="O que parece estar atrasado ou urgente agora?" rows="3"></textarea>
+        <div class="sos-brain-actions">
+          <button class="btn-sos-action" id="btnPriorityAsk">ðŸ” O que realmente precisa de mim hoje?</button>
+        </div>
+        <div class="sos-brain-result" id="priorityResult" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- PrÃ³ximo passo mÃ­nimo -->
+    <div class="sos-card" id="sosCardMinStep">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">ðŸ¢</span>
+        <div>
+          <div class="sos-card-title">PrÃ³ximo passo mÃ­nimo</div>
+          <div class="sos-card-desc">Uma coisa. SÃ³ uma. De 2 minutos.</div>
+        </div>
+        <button class="sos-card-toggle" data-card="minstep">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosMinStepBody" style="display:none">
+        <div class="minstep-loading" id="minStepLoading" style="display:none">Ignis estÃ¡ pensando...</div>
+        <div class="minstep-result" id="minStepResult"></div>
+        <div class="minstep-actions">
+          <button class="btn-sos-action" id="btnGenMinStep">âœ¨ Gerar passo mÃ­nimo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ignis SOS -->
+    <div class="sos-card" id="sosCardIgnis">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">ðŸ”¥</span>
+        <div>
+          <div class="sos-card-title">Falar com Ignis</div>
+          <div class="sos-card-desc">Suporte imediato, sem julgamento</div>
+        </div>
+        <button class="sos-card-toggle" data-card="ignis">â–¶</button>
+      </div>
+      <div class="sos-card-body" id="sosIgnisBody" style="display:none">
+        <div class="sos-ignis-msgs" id="sosIgnisMsgs"></div>
+        <div class="sos-ignis-quick" id="sosIgnisQuick">
+          <button class="sos-quick-btn" data-msg="Estou em crise de ansiedade agora">Estou em crise agora</button>
+          <button class="sos-quick-btn" data-msg="NÃ£o consigo fazer nada, travei completamente">Travei, nÃ£o consigo nada</button>
+          <button class="sos-quick-btn" data-msg="Estou me sentindo sobrecarregado e sem saÃ­da">Me sinto sobrecarregado</button>
+          <button class="sos-quick-btn" data-msg="Qual Ã© o menor passo possÃ­vel que posso dar agora?">Menor passo possÃ­vel</button>
+        </div>
+        <div class="sos-ignis-input-row">
+          <textarea class="sos-ignis-input" id="sosIgnisInput" placeholder="Como vocÃª estÃ¡ se sentindo?" rows="2"></textarea>
+          <button class="btn-sos-send" id="btnSosSend">âž¤</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal sem energia -->
+  <div class="sos-noenergy-overlay" id="sosNoEnergyOverlay" style="display:none">
+    <div class="sos-noenergy-modal">
+      <div class="sos-noenergy-title">Tudo bem. Dias assim existem.</div>
+      <p class="sos-noenergy-text">VocÃª nÃ£o precisa ser produtivo hoje. SÃ³ precisa existir. Escolha uma coisa â€” sÃ³ uma:</p>
+      <div class="sos-noenergy-options">
+        <button class="sos-neoption" data-action="water">ðŸ’§ Beber um copo d'Ã¡gua agora</button>
+        <button class="sos-neoption" data-action="window">ðŸªŸ Abrir uma janela por 2 minutos</button>
+        <button class="sos-neoption" data-action="rest">ðŸ›Œ Deitar por 5 min sem culpa</button>
+        <button class="sos-neoption" data-action="task60">âš¡ Fazer 1 tarefa de 60 segundos</button>
+      </div>
+      <div class="sos-noenergy-task60" id="noEnergyTask60" style="display:none">
+        <div class="sos-brain-tip">O que vocÃª consegue fazer em 60 segundos? (jogar lixo, responder 1 mensagem, guardar 1 coisa)</div>
+        <input class="sos-brain-input" id="task60Input" placeholder="Ex: jogar o lixo do quarto fora" style="width:100%;box-sizing:border-box">
+        <button class="btn-sos-action" id="btnTask60Start" style="margin-top:10px;width:100%">â–¶ Iniciar 60 segundos</button>
+        <div class="task60-timer" id="task60Timer" style="display:none">
+          <div class="task60-count" id="task60Count">60</div>
+          <div style="font-size:13px;color:rgba(255,255,255,.5)">Foco total por 60 segundos</div>
+        </div>
+      </div>
+      <button class="sos-noenergy-close" id="btnNoEnergyClose">Fechar</button>
+    </div>
+  </div>
+
+</section>
+
+<!-- FAB -->
+<button class="fab" id="fabChat">
+  <img src="ignite-mascot.png" class="fab-mascot" alt="Ignis">
+  <span class="fab-label">Ignis</span>
+</button>
+
+<!-- ===== DETAIL MODAL ===== -->
+<div class="modal-overlay" id="detailOverlay">
+  <div class="modal modal-detail">
+    <div class="detail-header">
+      <div class="detail-flame-wrap" id="detailFlame"></div>
+      <div class="detail-title-wrap">
+        <div class="detail-category" id="detailCategory"></div>
+        <h2 class="detail-title" id="detailTitle"></h2>
+        <div class="detail-why" id="detailWhy"></div>
+      </div>
+      <div class="detail-header-actions">
+        <button class="btn-icon btn-edit-header" id="btnEditHeader" title="Editar">âœï¸</button>
+        <button class="btn-icon" id="btnCloseDetail">âœ•</button>
+      </div>
+    </div>
+
+    <!-- Edit panel (hidden by default) -->
+    <div class="edit-panel" id="editPanel" style="display:none">
+      <div class="edit-fields">
+        <div class="edit-field-group">
+          <label>Nome</label>
+          <div class="input-emoji-row">
+            <input type="text" id="editTitleInput" maxlength="80">
+            <div class="emoji-suggest" id="editEmojiSuggest" style="display:none"></div>
+          </div>
+        </div>
+        <div class="edit-field-group">
+          <label>MotivaÃ§Ã£o</label>
+          <textarea id="editWhyInput" rows="2" maxlength="300"></textarea>
+        </div>
+        <div class="edit-field-group">
+          <label>Tempo por sessÃ£o</label>
+          <select id="editDuration" class="duration-select">
+            <option value="">Livre</option>
+            <option value="15min">â±ï¸ 15 minutos</option>
+            <option value="30min">â±ï¸ 30 minutos</option>
+            <option value="45min">â±ï¸ 45 minutos</option>
+            <option value="1h">â±ï¸ 1 hora</option>
+            <option value="1h30">â±ï¸ 1h30</option>
+            <option value="2h">â±ï¸ 2 horas</option>
+            <option value="3h+">â±ï¸ 3 horas ou mais</option>
+          </select>
+        </div>
+      </div>
+      <div class="edit-panel-actions">
+        <button class="btn-sm-cancel" id="btnCancelEdit">Cancelar</button>
+        <button class="btn-sm-save" id="btnSaveEdit">ðŸ’¾ Salvar</button>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="detail-stats-row">
+      <div class="detail-stat"><div class="ds-num" id="dStreak">0</div><div class="ds-label">Streak atual</div></div>
+      <div class="detail-stat"><div class="ds-num" id="dRecord">0</div><div class="ds-label">Recorde</div></div>
+      <div class="detail-stat"><div class="ds-num" id="dTotal">0</div><div class="ds-label">Total dias</div></div>
+      <div class="detail-stat"><div class="ds-num" id="dRate">0%</div><div class="ds-label">Taxa 30d</div></div>
+    </div>
+
+    <!-- Badges -->
+    <div class="badges-row" id="badgesRow"></div>
+
+    <!-- Prazo da categoria -->
+    <div class="sub-detail-prazo" style="padding:0 24px 16px">
+      <label>ðŸ“… Prazo de conclusÃ£o</label>
+      <div class="sub-prazo-row">
+        <div class="datepicker-wrap" style="flex:1">
+          <button type="button" class="datepicker-btn" id="goalDeadlineDetailBtn">Selecionar data</button>
+          <button type="button" class="datepicker-clear" id="goalDeadlineDetailClear" style="display:none">âœ•</button>
+          <input type="hidden" id="goalDeadlineDetail">
+        </div>
+        <!-- Salvar agora fica dentro do calendÃ¡rio -->
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="detail-charts">
+
+      <!-- Streak bar com meta -->
+      <div class="dc-block" id="dcStreakBar"></div>
+
+      <!-- Heatmap 28d + Sparkline -->
+      <div class="dc-row">
+        <div class="dc-col">
+          <div class="dc-label">Ãšltimos 28 dias</div>
+          <div id="dcHeatmap28"></div>
+        </div>
+        <div class="dc-col dc-col-spark">
+          <div id="dcSparkline"></div>
+        </div>
+      </div>
+
+      <!-- Barras semanais (8 semanas) -->
+      <div class="dc-block">
+        <div class="dc-label">FrequÃªncia por semana (8 semanas)</div>
+        <div class="dc-weekly-wrap">
+          <canvas id="chartWeekly"></canvas>
+        </div>
+      </div>
+
+      <!-- Heatmap anual -->
+      <div class="dc-block">
+        <div class="dc-label-row">
+          <span class="dc-label" id="heatmapLabel">HistÃ³rico completo</span>
+          <button class="btn-share-goal" id="btnShareGoal" title="Compartilhar progresso">ðŸ“¤ Compartilhar</button>
+        </div>
+        <div class="heatmap365-wrap" id="heatmap365"></div>
+      </div>
+
+    </div>
+
+    <!-- Subcategories -->
+    <div class="sub-section">
+      <div class="sub-section-header">
+        <h3 id="subSectionTitle">Subcategorias</h3>
+        <button class="btn-sm-add" id="btnAddSub">+ Adicionar</button>
+      </div>
+
+      <!-- Add sub form -->
+      <div class="add-sub-form" id="addSubForm" style="display:none">
+        <div class="add-sub-row">
+          <div class="sub-icon-btn" id="subIconBtn">ðŸ“Œ</div>
+          <input type="hidden" id="subIcon" value="ðŸ“Œ">
+          <input type="text" id="subName" placeholder="Ex: CÃ¡lculo I, Treino A, Peito..." maxlength="40">
+        </div>
+        <div class="add-sub-row add-sub-row-2">
+          <select id="subDuration" class="duration-select duration-select-sm">
+            <option value="">Livre</option>
+            <option value="15min">â±ï¸ 15min</option>
+            <option value="30min">â±ï¸ 30min</option>
+            <option value="45min">â±ï¸ 45min</option>
+            <option value="1h">â±ï¸ 1h</option>
+            <option value="1h30">â±ï¸ 1h30</option>
+            <option value="2h">â±ï¸ 2h</option>
+            <option value="3h+">â±ï¸ 3h+</option>
+          </select>
+          <button class="btn-sm-save" id="btnSaveSub">Salvar</button>
+          <button class="btn-sm-cancel" id="btnCancelSub">âœ•</button>
+        </div>
+      </div>
+
+      <div class="sub-grid" id="subGrid"></div>
+      <div class="sub-empty" id="subEmpty" style="display:none">
+        <p>Nenhuma subcategoria ainda.<br>Adicione disciplinas, treinos, ou tarefas especÃ­ficas.</p>
+      </div>
+    </div>
+
+    <!-- Main check-in -->
+    <div class="detail-checkin">
+      <button class="btn-checkin-main" id="btnMainCheckin">ðŸ”¥ Feito</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADD GOAL MODAL ===== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal modal-create">
+    <div class="modal-header">
+      <h2>ðŸ”¥ Nova Meta</h2>
+      <button class="btn-icon" id="btnCloseModal">âœ•</button>
+    </div>
+    <form id="goalForm">
+
+      <!-- 1. TÃ­tulo -->
+      <div class="form-group">
+        <label>O que vocÃª quer conquistar?</label>
+        <div class="input-emoji-row">
+          <input type="text" id="goalTitle" placeholder="Ex: Faculdade, Academia, Leitura..." required maxlength="80">
+          <div class="emoji-suggest" id="goalEmojiSuggest" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- campo oculto para categoria -->
+      <input type="radio" name="category" value="outro" id="catOutroRadio" checked style="display:none">
+      <input type="hidden" id="outroCustomInput" value="">
+      <input type="hidden" id="categoryInput" value="">
+
+      <!-- 3. MotivaÃ§Ã£o -->
+      <div class="form-group">
+        <label>Por que isso Ã© importante? <span class="label-hint">(seja honesto)</span></label>
+        <textarea id="goalWhy" placeholder="Ex: Quero me formar e ter uma carreira incrÃ­vel..." required maxlength="300" rows="3"></textarea>
+      </div>
+
+      <!-- 5. Tempo por sessÃ£o -->
+      <div class="form-group">
+        <label>â±ï¸ Tempo por sessÃ£o</label>
+        <select id="goalDuration" class="duration-select">
+          <option value="">Livre (sem tempo fixo)</option>
+          <option value="15min">15 minutos</option>
+          <option value="30min">30 minutos</option>
+          <option value="45min">45 minutos</option>
+          <option value="1h">1 hora</option>
+          <option value="1h30">1h30</option>
+          <option value="2h">2 horas</option>
+          <option value="3h+">3 horas ou mais</option>
+        </select>
+      </div>
+
+      <!-- 6. Subcategorias -->
+      <div class="form-group">
+        <label>Subcategorias <span class="label-hint">(disciplinas, treinos, tarefasâ€¦)</span></label>
+        <div class="pending-subs-list" id="pendingSubsList"></div>
+        <div class="pending-sub-row">
+          <div class="sub-icon-btn" id="pendingSubIconBtn">ðŸ“Œ</div>
+          <input type="text" id="pendingSubName" placeholder="Ex: Treino A, CÃ¡lculo I, Peito..." maxlength="40">
+          <button type="button" class="btn-add-pending-sub" id="btnAddPendingSub">+ Adicionar</button>
+        </div>
+      </div>
+
+      <!-- 7. Prazo -->
+      <div class="form-group">
+        <label>ðŸ“… Prazo <span class="label-hint">(opcional)</span></label>
+        <div class="datepicker-wrap">
+          <button type="button" class="datepicker-btn" id="goalDeadlineBtn">Selecionar data</button>
+          <button type="button" class="datepicker-clear" id="goalDeadlineClear" style="display:none">âœ•</button>
+          <input type="hidden" id="goalDeadline">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" id="btnCancelModal">Cancelar</button>
+        <button type="submit" class="btn-primary">Acender a chama ðŸ”¥</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== DELETE GOAL MODAL ===== -->
+<div class="modal-overlay" id="deleteOverlay">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>âš ï¸ Desistir da meta?</h2></div>
+    <div class="delete-warning">
+      <p>VocÃª tem certeza? Isso apagarÃ¡ todo o progresso de <strong id="deleteGoalName"></strong>.</p>
+      <div class="delete-streak-info" id="deleteStreakInfo"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-secondary" id="btnCancelDelete">NÃ£o, continuar!</button>
+      <button class="btn-danger" id="btnConfirmDelete">Sim, desistir</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CHAT PANEL ===== -->
+<div class="chat-overlay" id="chatOverlay"></div>
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-header">
+    <div class="chat-title">
+      <div><div class="chat-name">Ignis ðŸ”¥</div><div class="chat-sub" id="mascotStatus">Pronto pra te motivar</div></div>
+    </div>
+    <div class="chat-actions">
+      <button class="btn-icon" id="btnFutureSelf" title="VisÃ£o do eu futuro">ðŸ”®</button>
+      <button class="btn-icon" id="btnClearChat" title="Limpar">ðŸ—‘ï¸</button>
+      <button class="btn-icon" id="btnCloseChat">âœ•</button>
+    </div>
+  </div>
+  <div class="chat-messages" id="chatMessages">
+    <div class="chat-welcome">
+      <div class="welcome-mascot-wrap">
+        <img src="ignite-mascot.png" class="welcome-mascot" alt="IGNITE">
+      </div>
+      <p><strong>Ei! Sou o Ignis</strong>, seu coach de fogo. ðŸ”¥</p>
+      <p>Clique em qualquer meta para ver detalhes e grÃ¡ficos. Precisa de motivaÃ§Ã£o? Fala comigo.</p>
+    </div>
+  </div>
+  <div class="chat-input-area">
+    <div class="quit-btn-wrap">
+      <button class="btn-quit" id="btnQuit">âš ï¸ Quero desistir de tudo</button>
+    </div>
+    <div class="input-row">
+      <textarea class="chat-input" id="chatInput" placeholder="Fale com seu coach..." rows="1"></textarea>
+      <button class="btn-send" id="btnSend">âž¤</button>
+    </div>
+  </div>
+</div>
+
+<!-- Note prompt -->
+<div class="note-prompt" id="notePrompt" style="display:none">
+  <div class="note-prompt-inner">
+    <div class="note-prompt-title">ðŸ“ O que vocÃª fez hoje?</div>
+    <textarea id="noteInput" class="note-input" placeholder="Opcional â€” registre o que praticou..." rows="2" maxlength="200"></textarea>
+    <div class="note-prompt-actions">
+      <button class="btn-sm-cancel" id="btnSkipNote">Pular</button>
+      <button class="btn-sm-save" id="btnSaveNote">ðŸ’¾ Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REPORT PANEL ===== -->
+<div class="report-overlay" id="reportOverlay" style="display:none">
+  <div class="report-panel" id="reportPanel">
+    <button class="report-close" id="reportClose">âœ•</button>
+    <div class="report-mascot-wrap">
+      <img src="ignite-mascot.png" class="report-mascot" alt="Ignis">
+    </div>
+    <div class="report-badge" id="reportBadge">RelatÃ³rio DiÃ¡rio</div>
+    <div class="report-title" id="reportTitle">Como foi ontem?</div>
+    <div class="report-stats-row" id="reportStatsRow"></div>
+    <div class="report-analysis" id="reportAnalysis">
+      <div class="report-typing">Ignis estÃ¡ analisando...</div>
+    </div>
+    <div class="report-goals-list" id="reportGoalsList"></div>
+    <div class="report-tabs">
+      <button class="report-tab" data-type="daily">DiÃ¡rio</button>
+      <button class="report-tab" data-type="weekly">Semanal</button>
+      <button class="report-tab" data-type="monthly">Mensal</button>
+      <button class="report-tab" data-type="annual">Anual</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CUSTOM DATEPICKER ===== -->
+<div class="cal-popup" id="calPopup" style="display:none">
+  <div class="cal-inner">
+    <div class="cal-header">
+      <button class="cal-nav" id="calPrev">â€¹</button>
+      <span class="cal-month-label" id="calMonthLabel"></span>
+      <button class="cal-nav" id="calNext">â€º</button>
+    </div>
+    <div class="cal-weekdays">
+      <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-summary" id="calSummary" style="display:none"></div>
+    <div class="cal-footer">
+      <button class="cal-clear-btn" id="calClearBtn">Limpar</button>
+      <button class="cal-today-btn" id="calTodayBtn">Hoje</button>
+      <button class="cal-save-btn" id="calSaveBtn" style="display:none">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SUB DETAIL MODAL ===== -->
+<div class="modal-overlay" id="subDetailOverlay">
+  <div class="modal modal-sub-detail">
+    <div class="modal-header">
+      <h2 id="subDetailTitle">Subcategoria</h2>
+      <button class="btn-icon" id="btnCloseSubDetail">âœ•</button>
+    </div>
+    <div class="sub-detail-stats">
+      <div class="detail-stat"><div class="ds-num" id="sdStreak">0</div><div class="ds-label">Streak</div></div>
+      <div class="detail-stat"><div class="ds-num" id="sdRecord">0</div><div class="ds-label">Recorde</div></div>
+      <div class="detail-stat"><div class="ds-num" id="sdTotal">0</div><div class="ds-label">Total</div></div>
+    </div>
+    <div class="sub-detail-prazo">
+      <label>ðŸ“… Prazo de conclusÃ£o</label>
+      <div class="sub-prazo-row">
+        <div class="datepicker-wrap" style="flex:1">
+          <button type="button" class="datepicker-btn" id="sdDeadlineBtn">Selecionar data</button>
+          <button type="button" class="datepicker-clear" id="sdDeadlineClear" style="display:none">âœ•</button>
+          <input type="hidden" id="sdDeadline">
+        </div>
+        <button class="btn-sm-save" id="btnSaveSdDeadline">Salvar</button>
+        <button class="btn-sm-cancel" id="btnClearSdDeadline">Limpar</button>
+      </div>
+    </div>
+    <div class="sub-detail-heatmap">
+      <div class="chart-label" id="sdHeatmapLabel">Progresso</div>
+      <div class="heatmap365-wrap" id="sdHeatmap"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=56"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
+

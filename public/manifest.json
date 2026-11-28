@@ -1,0 +1,14 @@
+{
+  "name": "IGNITE — Não Desista",
+  "short_name": "IGNITE",
+  "description": "Rastreador de metas com IA coach Ignis",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#ff6b00",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "ignite-mascot.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ignite-mascot.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
