@@ -115,10 +115,10 @@ button:active:not([disabled]) { transform: scale(.93) !important; transition: tr
 }
 
 html { scroll-behavior: smooth; }
-body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; overflow-x: hidden; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; overflow-x: hidden; padding-top: 64px; }
 
 /* ---- Header ---- */
-.header { position: sticky; top: 0; z-index: 100; background: rgba(9,9,15,0.9); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); padding: 0 24px; }
+.header { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(9,9,15,0.9); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); padding: 0 24px; }
 .header-inner { max-width: 1200px; margin: 0 auto; height: 64px; display: flex; align-items: center; gap: 20px; }
 .logo { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .logo-flame { font-size: 24px; }
@@ -1750,6 +1750,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 @media (max-width: 399px) {
   .header { padding: 0 12px; }
   .header-inner { height: 52px; gap: 8px; }
+  body { padding-top: 52px; }
   .header-stats { display: none; }
   .logo-flame { font-size: 20px; }
   .logo-text { font-size: 15px; letter-spacing: 2px; }
@@ -1787,6 +1788,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 @media (min-width: 400px) and (max-width: 599px) {
   .header { padding: 0 16px; }
   .header-inner { height: 56px; gap: 10px; }
+  body { padding-top: 56px; }
   .header-stats { display: none; }
   .logo-text { font-size: 17px; letter-spacing: 3px; }
   .btn-add { font-size: 13px; padding: 7px 13px; }
