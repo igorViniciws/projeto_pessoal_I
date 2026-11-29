@@ -198,6 +198,34 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  let _perfilSnapshot = {};
+
+  function setPerfilEditing(on) {
+    document.getElementById('perfilNameInput').disabled  = !on;
+    document.getElementById('perfilBirthInput').disabled = !on;
+    document.getElementById('perfilEditActions').style.display = on ? 'flex' : 'none';
+    document.getElementById('btnEditPerfil').style.display     = on ? 'none' : '';
+    document.getElementById('perfilMsg').textContent = '';
+  }
+
+  document.getElementById('btnEditPerfil').addEventListener('click', () => {
+    _perfilSnapshot = {
+      name:      document.getElementById('perfilNameInput').value,
+      birthDate: document.getElementById('perfilBirthInput').value
+    };
+    setPerfilEditing(true);
+  });
+
+  document.getElementById('btnCancelPerfil').addEventListener('click', () => {
+    document.getElementById('perfilNameInput').value  = _perfilSnapshot.name;
+    document.getElementById('perfilBirthInput').value = _perfilSnapshot.birthDate;
+    const age = calcAge(_perfilSnapshot.birthDate);
+    const ageEl = document.getElementById('perfilAge');
+    if (age !== null && age >= 0) { ageEl.textContent = `${age} anos`; ageEl.style.display = ''; }
+    else ageEl.style.display = 'none';
+    setPerfilEditing(false);
+  });
+
   document.getElementById('btnSavePerfil').addEventListener('click', async () => {
     const name      = document.getElementById('perfilNameInput').value.trim();
     const birthDate = document.getElementById('perfilBirthInput').value;
@@ -206,10 +234,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!name) { msg.style.color = '#f87171'; msg.textContent = 'Informe seu nome.'; return; }
     document.getElementById('btnSavePerfil').textContent = 'Salvando...';
     const { error } = await _sb.auth.updateUser({ data: { name, birth_date: birthDate || null } });
-    document.getElementById('btnSavePerfil').textContent = 'Salvar alterações';
+    document.getElementById('btnSavePerfil').textContent = 'Salvar';
     if (error) { msg.style.color = '#f87171'; msg.textContent = error.message; return; }
-    msg.style.color = '#4ade80'; msg.textContent = 'Salvo!';
-    setTimeout(() => { msg.textContent = ''; }, 2000);
+    setPerfilEditing(false);
     loadPerfil();
   });
 

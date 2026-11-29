@@ -32,14 +32,21 @@
 .perfil-name { font-size: 20px; font-weight: 700; color: var(--text); }
 .perfil-email { font-size: 13px; color: var(--text3); }
 .perfil-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
-.perfil-card-title { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 16px; }
+.perfil-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.perfil-card-title { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.perfil-edit-btn { background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--flame1); font-size: 13px; font-weight: 600; padding: 5px 14px; cursor: pointer; transition: background .15s; }
+.perfil-edit-btn:hover { background: rgba(255,107,0,.1); }
 .perfil-field { margin-bottom: 14px; }
 .perfil-field label { display: block; font-size: 12px; color: var(--text3); margin-bottom: 6px; }
 .perfil-input { width: 100%; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; color: var(--text); font-size: 15px; font-family: inherit; outline: none; color-scheme: dark; }
 .perfil-input:focus { border-color: var(--flame1); }
 .perfil-age { font-size: 13px; color: var(--flame1); font-weight: 600; margin-bottom: 12px; }
-.perfil-save-btn { width: 100%; background: linear-gradient(135deg, var(--flame1), var(--ember)); border: none; border-radius: 10px; color: white; font-size: 15px; font-weight: 700; padding: 12px; cursor: pointer; transition: opacity .15s; }
+.perfil-input:disabled { opacity: .6; cursor: default; }
+.perfil-edit-actions { display: flex; gap: 10px; margin-top: 4px; }
+.perfil-save-btn { flex: 1; background: linear-gradient(135deg, var(--flame1), var(--ember)); border: none; border-radius: 10px; color: white; font-size: 15px; font-weight: 700; padding: 12px; cursor: pointer; transition: opacity .15s; }
 .perfil-save-btn:hover { opacity: .9; }
+.perfil-cancel-btn { flex: 1; background: none; border: 1px solid var(--border); border-radius: 10px; color: var(--text2); font-size: 15px; font-weight: 600; padding: 12px; cursor: pointer; transition: background .15s; }
+.perfil-cancel-btn:hover { background: var(--bg3); }
 .perfil-msg { font-size: 13px; min-height: 18px; margin-top: 8px; text-align: center; }
 .perfil-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .perfil-stat { background: var(--bg3); border-radius: 12px; padding: 14px; text-align: center; }
