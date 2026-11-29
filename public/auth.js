@@ -93,8 +93,10 @@ async function initAuth() {
     });
     document.getElementById('btnRegister').textContent = 'Criar conta';
     if (error) { err.textContent = error.message; return; }
-    err.style.color = '#4ade80';
-    err.textContent = 'Conta criada! Verifique seu e-mail para confirmar.';
+    // Redireciona para login com mensagem de sucesso
+    showAuth('login');
+    document.getElementById('loginError').style.color = '#4ade80';
+    document.getElementById('loginError').textContent = 'Conta criada! Verifique seu e-mail e faça login.';
   });
 
   document.getElementById('btnReset').addEventListener('click', async () => {
@@ -172,6 +174,18 @@ window.loadPerfil = loadPerfil;
 
 document.addEventListener('DOMContentLoaded', () => {
   initAuth();
+
+  // Olho para ver/esconder senha
+  document.querySelectorAll('.auth-eye').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁';
+      btn.classList.toggle('visible', show);
+    });
+  });
 
   document.getElementById('btnSavePerfil').addEventListener('click', async () => {
     const name      = document.getElementById('perfilNameInput').value.trim();
