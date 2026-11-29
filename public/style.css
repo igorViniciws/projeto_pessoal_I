@@ -1697,8 +1697,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .bnav-btn { padding: 12px 0 14px; }
   .bnav-icon { width: 24px; height: 24px; }
   .check-header { flex-wrap: wrap; gap: 6px; }
-  .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 60px; }
-  .chat-input-area { padding-bottom: 16px; }
+  .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 0; }
+  .chat-input-area { padding-bottom: 76px; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .grp-timer-display { font-size: 20px; }
@@ -1730,8 +1730,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   #checkGroups > div { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
   .check-score { font-size: 20px; }
   .check-date { font-size: 13px; }
-  .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 60px; }
-  .chat-input-area { padding-bottom: 16px; }
+  .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 0; }
+  .chat-input-area { padding-bottom: 76px; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .sub-edit-modal { padding: 16px; }
