@@ -2506,7 +2506,6 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     });
     if (tab === 'check') renderCheckDaily();
     if (tab === 'sos') initSos();
-    if (tab === 'perfil' && typeof loadPerfil === 'function') { loadPerfil(); loadPerfilStats(); }
   });
 });
 

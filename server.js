@@ -26,47 +26,40 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---- Auth middleware ----
-async function requireAuth(req, res, next) {
-  const token = (req.headers.authorization || '').replace('Bearer ', '');
-  if (!token) return res.status(401).json({ error: 'Não autenticado.' });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data?.user) return res.status(401).json({ error: 'Token inválido.' });
-  req.userId = data.user.id;
-  next();
-}
+// ID fixo compartilhado (sem autenticação)
+const SHARED_USER = '00000000-0000-0000-0000-000000000001';
 
 // ---- Supabase helpers ----
-async function getGoals(userId) {
-  const { data, error } = await supabase.from('goals').select('*').eq('user_id', userId).order('created_at', { ascending: true });
+async function getGoals() {
+  const { data, error } = await supabase.from('goals').select('*').eq('user_id', SHARED_USER).order('created_at', { ascending: true });
   if (error) throw error;
   return (data || []).map(rowToGoal);
 }
 
-async function getGoal(id, userId) {
-  const { data, error } = await supabase.from('goals').select('*').eq('id', id).eq('user_id', userId).single();
+async function getGoal(id) {
+  const { data, error } = await supabase.from('goals').select('*').eq('id', id).eq('user_id', SHARED_USER).single();
   if (error) return null;
   return rowToGoal(data);
 }
 
-async function saveGoal(goal, userId) {
-  const row = { ...goalToRow(goal), user_id: userId };
+async function saveGoal(goal) {
+  const row = { ...goalToRow(goal), user_id: SHARED_USER };
   const { error } = await supabase.from('goals').upsert(row, { onConflict: 'id' });
   if (error) throw error;
 }
 
-async function deleteGoal(id, userId) {
-  const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', userId);
+async function deleteGoal(id) {
+  const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', SHARED_USER);
   if (error) throw error;
 }
 
-async function getConfig(key, userId) {
-  const { data } = await supabase.from('app_config').select('value').eq('key', key).eq('user_id', userId).single();
+async function getConfig(key) {
+  const { data } = await supabase.from('app_config').select('value').eq('key', key).eq('user_id', SHARED_USER).single();
   return data ? data.value : null;
 }
 
-async function setConfig(key, value, userId) {
-  const { error } = await supabase.from('app_config').upsert({ key, value, user_id: userId }, { onConflict: 'key,user_id' });
+async function setConfig(key, value) {
+  const { error } = await supabase.from('app_config').upsert({ key, value, user_id: SHARED_USER }, { onConflict: 'key,user_id' });
   if (error) throw error;
 }
 
@@ -222,22 +215,22 @@ function enrichGoal(g) {
 }
 
 // ---- Goals CRUD ----
-app.get('/api/goals', requireAuth, async (req, res) => {
+app.get('/api/goals', async (req, res) => {
   try {
-    const goals = await getGoals(req.userId);
+    const goals = await getGoals();
     res.json(goals.map(enrichGoal));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/goals/:id', requireAuth, async (req, res) => {
+app.get('/api/goals/:id', async (req, res) => {
   try {
-    const g = await getGoal(req.params.id, req.userId);
+    const g = await getGoal(req.params.id);
     if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
     res.json(enrichGoal(g));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals', requireAuth, async (req, res) => {
+app.post('/api/goals', async (req, res) => {
   const { title, category, why, deadline, customCategory, duration } = req.body;
   if (!title || !category || !why) return res.status(400).json({ error: 'Campos obrigatórios faltando.' });
   try {
@@ -252,39 +245,39 @@ app.post('/api/goals', requireAuth, async (req, res) => {
       ofensiva: null,
       createdAt: new Date().toISOString()
     };
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.status(201).json(enrichGoal(goal));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/goals/:id', requireAuth, async (req, res) => {
+app.put('/api/goals/:id', async (req, res) => {
   const { title, why, deadline } = req.body;
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     if (title !== undefined) goal.title = title.trim() || goal.title;
     if (why !== undefined) goal.why = why.trim() || goal.why;
     if (deadline !== undefined) goal.deadline = deadline || null;
     if (req.body.customIcon !== undefined) goal.customIcon = req.body.customIcon || null;
     if (req.body.duration !== undefined) goal.duration = req.body.duration || null;
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json(enrichGoal(goal));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/goals/:id', requireAuth, async (req, res) => {
+app.delete('/api/goals/:id', async (req, res) => {
   try {
-    const g = await getGoal(req.params.id, req.userId);
+    const g = await getGoal(req.params.id);
     if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
-    await deleteGoal(req.params.id, req.userId);
+    await deleteGoal(req.params.id);
     res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Goal check-in ----
-app.post('/api/goals/:id/checkin', requireAuth, async (req, res) => {
+app.post('/api/goals/:id/checkin', async (req, res) => {
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     if ((goal.subcategories || []).length > 0)
       return res.status(400).json({ error: 'Esta meta usa subcategorias. Faça check-in em cada item individualmente.' });
@@ -295,30 +288,30 @@ app.post('/api/goals/:id/checkin', requireAuth, async (req, res) => {
     const streak = calcStreak(goal.checkIns);
     if (streak > (goal.longestStreak || 0)) goal.longestStreak = streak;
     const newBadges = checkBadges(goal);
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json({ streak, longestStreak: goal.longestStreak, newBadges });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Save note ----
-app.post('/api/goals/:id/note', requireAuth, async (req, res) => {
+app.post('/api/goals/:id/note', async (req, res) => {
   const { date, note } = req.body;
   if (!date) return res.status(400).json({ error: 'Data obrigatória.' });
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     goal.notes = goal.notes || {};
     if (note && note.trim()) goal.notes[date] = note.trim();
     else delete goal.notes[date];
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Subcategories ----
-app.get('/api/goals/:id/subcategories', requireAuth, async (req, res) => {
+app.get('/api/goals/:id/subcategories', async (req, res) => {
   try {
-    const g = await getGoal(req.params.id, req.userId);
+    const g = await getGoal(req.params.id);
     if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
     const today = new Date().toISOString().split('T')[0];
     res.json((g.subcategories || []).map(s => ({
@@ -327,24 +320,24 @@ app.get('/api/goals/:id/subcategories', requireAuth, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals/:id/subcategories', requireAuth, async (req, res) => {
+app.post('/api/goals/:id/subcategories', async (req, res) => {
   const { name, icon, duration } = req.body;
   if (!name) return res.status(400).json({ error: 'Nome obrigatório.' });
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     const sub = { id: uuidv4(), name, icon: icon || '📌', duration: duration || null, checkIns: [], longestStreak: 0, createdAt: new Date().toISOString() };
     goal.subcategories = goal.subcategories || [];
     goal.subcategories.push(sub);
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.status(201).json({ ...sub, streak: 0, checkedInToday: false });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/goals/:id/subcategories/:subId', requireAuth, async (req, res) => {
+app.put('/api/goals/:id/subcategories/:subId', async (req, res) => {
   const { name, icon } = req.body;
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
     if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
@@ -352,26 +345,26 @@ app.put('/api/goals/:id/subcategories/:subId', requireAuth, async (req, res) => 
     if (icon !== undefined) sub.icon = icon || sub.icon;
     if (req.body.duration !== undefined) sub.duration = req.body.duration || null;
     if (req.body.deadline !== undefined) sub.deadline = req.body.deadline || null;
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json({ ...sub, streak: calcStreak(sub.checkIns), checkedInToday: (sub.checkIns||[]).includes(new Date().toISOString().split('T')[0]) });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/goals/:id/subcategories/:subId', requireAuth, async (req, res) => {
+app.delete('/api/goals/:id/subcategories/:subId', async (req, res) => {
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     const idx = (goal.subcategories || []).findIndex(s => s.id === req.params.subId);
     if (idx === -1) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
     goal.subcategories.splice(idx, 1);
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals/:id/subcategories/:subId/checkin', requireAuth, async (req, res) => {
+app.post('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
   try {
-    const goal = await getGoal(req.params.id, req.userId);
+    const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
     if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
@@ -388,28 +381,28 @@ app.post('/api/goals/:id/subcategories/:subId/checkin', requireAuth, async (req,
       if (gs > (goal.longestStreak || 0)) goal.longestStreak = gs;
     }
     const newBadges = checkBadges(goal);
-    await saveGoal(goal, req.userId);
+    await saveGoal(goal);
     res.json({ streak, longestStreak: sub.longestStreak, parentStreak: calcStreak(goal.checkIns), newBadges });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Ofensiva (global) ----
-app.get('/api/ofensiva', requireAuth, async (req, res) => {
+app.get('/api/ofensiva', async (req, res) => {
   try {
-    const goals = await getGoals(req.userId);
-    let o = await getConfig('ofensiva', req.userId);
+    const goals = await getGoals();
+    let o = await getConfig('ofensiva');
     if (o) {
       const fakeData = { goals, ofensiva: o };
       checkOfensivaStatus(fakeData);
       o = fakeData.ofensiva;
-      await setConfig('ofensiva', o, req.userId);
+      await setConfig('ofensiva', o);
     }
     const frozen = o?.active && !!o.frozenSince;
     res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o), frozen });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/ofensiva', requireAuth, async (req, res) => {
+app.post('/api/ofensiva', async (req, res) => {
   const { days, active } = req.body;
   try {
     let o = null;
@@ -417,15 +410,15 @@ app.post('/api/ofensiva', requireAuth, async (req, res) => {
       if (!days || days < 1) return res.status(400).json({ error: 'Informe o número de dias.' });
       o = { active: true, days: Number(days), startDate: new Date().toISOString().split('T')[0] };
     }
-    await setConfig('ofensiva', o, req.userId);
+    await setConfig('ofensiva', o);
     res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o) });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Stats ----
-app.get('/api/stats', requireAuth, async (req, res) => {
+app.get('/api/stats', async (req, res) => {
   try {
-    const goals = await getGoals(req.userId);
+    const goals = await getGoals();
     const today = new Date().toISOString().split('T')[0];
     res.json({
       totalGoals: goals.length,
@@ -437,10 +430,10 @@ app.get('/api/stats', requireAuth, async (req, res) => {
 });
 
 // ---- Chat ----
-app.post('/api/chat', requireAuth, async (req, res) => {
+app.post('/api/chat', async (req, res) => {
   const { message, mode, checkSummary } = req.body;
-  const goals = await getGoals(req.userId).catch(() => []);
-  const data = { goals, chatHistory: await getConfig('chatHistory', req.userId).catch(() => []) || [] };
+  const goals = await getGoals().catch(() => []);
+  const data = { goals, chatHistory: await getConfig('chatHistory').catch(() => []) || [] };
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -591,7 +584,7 @@ MODO SOS — PROTOCOLO ABSOLUTO:
       }
     }
     const newHistory = [...(data.chatHistory || []), { role: 'user', content: message }, { role: 'assistant', content: full }].slice(-40);
-    await setConfig('chatHistory', newHistory, req.userId).catch(() => {});
+    await setConfig('chatHistory', newHistory).catch(() => {});
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (e) {
@@ -693,9 +686,9 @@ app.post('/api/chat/phrase', async (req, res) => {
 });
 
 // ---- Relatórios ----
-app.get('/api/report/:type', requireAuth, async (req, res) => {
+app.get('/api/report/:type', async (req, res) => {
   const { type } = req.params;
-  const goals = await getGoals(req.userId).catch(() => []);
+  const goals = await getGoals().catch(() => []);
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
 
@@ -766,8 +759,8 @@ app.get('/api/report/:type', requireAuth, async (req, res) => {
   res.json({ type, periodLabel, totalCheckins, bestStreak, topGoal: topGoal?.title || null, stats, analysis });
 });
 
-app.post('/api/chat/clear', requireAuth, async (req, res) => {
-  try { await setConfig('chatHistory', [], req.userId); res.json({ ok: true }); }
+app.post('/api/chat/clear', async (req, res) => {
+  try { await setConfig('chatHistory', []); res.json({ ok: true }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
