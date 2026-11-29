@@ -11,9 +11,55 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=78">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <link rel="stylesheet" href="style.css?v=79">
 </head>
 <body>
+
+<!-- ===== AUTH SCREEN ===== -->
+<div id="authScreen" style="display:none">
+  <div class="auth-bg">
+    <div class="auth-card">
+      <div class="auth-logo">🔥 <span>IGNITE</span></div>
+      <div class="auth-subtitle">Não Desista</div>
+
+      <!-- Login -->
+      <div id="authLogin">
+        <h2 class="auth-title">Entrar</h2>
+        <div class="auth-field"><input type="email" id="loginEmail" placeholder="E-mail" class="auth-input"></div>
+        <div class="auth-field"><input type="password" id="loginPass" placeholder="Senha" class="auth-input"></div>
+        <div class="auth-error" id="loginError"></div>
+        <button class="auth-btn" id="btnLogin">Entrar</button>
+        <div class="auth-links">
+          <button class="auth-link" id="toRegister">Criar conta</button>
+          <button class="auth-link" id="toReset">Esqueci a senha</button>
+        </div>
+      </div>
+
+      <!-- Cadastro -->
+      <div id="authRegister" style="display:none">
+        <h2 class="auth-title">Criar conta</h2>
+        <div class="auth-field"><input type="email" id="regEmail" placeholder="E-mail" class="auth-input"></div>
+        <div class="auth-field"><input type="password" id="regPass" placeholder="Senha (mín. 6 caracteres)" class="auth-input"></div>
+        <div class="auth-field"><input type="password" id="regPass2" placeholder="Confirmar senha" class="auth-input"></div>
+        <div class="auth-error" id="regError"></div>
+        <button class="auth-btn" id="btnRegister">Criar conta</button>
+        <div class="auth-links"><button class="auth-link" id="toLogin">Já tenho conta</button></div>
+      </div>
+
+      <!-- Recuperação -->
+      <div id="authReset" style="display:none">
+        <h2 class="auth-title">Recuperar senha</h2>
+        <p class="auth-info">Enviaremos um link para redefinir sua senha.</p>
+        <div class="auth-field"><input type="email" id="resetEmail" placeholder="E-mail" class="auth-input"></div>
+        <div class="auth-error" id="resetError"></div>
+        <div class="auth-success" id="resetSuccess" style="display:none">Email enviado! Verifique sua caixa de entrada.</div>
+        <button class="auth-btn" id="btnReset">Enviar link</button>
+        <div class="auth-links"><button class="auth-link" id="toLogin2">Voltar ao login</button></div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Header -->
 <header class="header">
@@ -27,6 +73,7 @@
     <button class="btn-report-header" id="btnOpenReport" title="Relatório do Ignis">📊 Relatório</button>
     <button class="btn-ofensiva-global" id="btnOfensivaGlobal" title="Iniciar Ofensiva">⚔️ Ofensiva</button>
     <button class="btn-add" id="btnAdd">+ Nova Meta</button>
+    <button class="btn-logout" id="btnLogout" title="Sair">↩</button>
   </div>
 </header>
 
@@ -672,7 +719,8 @@
   </div>
 </div>
 
-<script src="app.js?v=83"></script>
+<script src="auth.js?v=1"></script>
+<script src="app.js?v=84"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
