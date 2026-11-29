@@ -1760,7 +1760,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .bnav-icon { width: 24px; height: 24px; }
   .check-header { flex-wrap: wrap; gap: 6px; }
   .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 0; }
-  .chat-input-area { padding-bottom: 76px; }
+  .chat-input-area { padding-bottom: 90px; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .grp-timer-display { font-size: 20px; }
@@ -1793,7 +1793,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .check-score { font-size: 20px; }
   .check-date { font-size: 13px; }
   .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 0; }
-  .chat-input-area { padding-bottom: 76px; }
+  .chat-input-area { padding-bottom: 90px; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .sub-edit-modal { padding: 16px; }
