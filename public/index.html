@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=57">
+  <link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
 
@@ -150,7 +150,7 @@
     <!-- Ancoragem 5-4-3-2-1 -->
     <div class="sos-card" id="sosCardGround">
       <div class="sos-card-header">
-        <span class="sos-card-icon">âš“</span>
+        <span class="sos-card-icon">⚓</span>
         <div>
           <div class="sos-card-title">Ancoragem 5-4-3-2-1</div>
           <div class="sos-card-desc">Para a espiral de pensamentos em minutos</div>
@@ -279,7 +279,7 @@
         </div>
         <div class="sos-ignis-input-row">
           <textarea class="sos-ignis-input" id="sosIgnisInput" placeholder="Como você está se sentindo?" rows="2"></textarea>
-          <button class="btn-sos-send" id="btnSosSend">âž¤</button>
+          <button class="btn-sos-send" id="btnSosSend">➤</button>
         </div>
       </div>
     </div>
@@ -295,7 +295,7 @@
         <button class="sos-neoption" data-action="water">💧 Beber um copo d'água agora</button>
         <button class="sos-neoption" data-action="window">🪟 Abrir uma janela por 2 minutos</button>
         <button class="sos-neoption" data-action="rest">🛌 Deitar por 5 min sem culpa</button>
-        <button class="sos-neoption" data-action="task60">âš¡ Fazer 1 tarefa de 60 segundos</button>
+        <button class="sos-neoption" data-action="task60">⚡ Fazer 1 tarefa de 60 segundos</button>
       </div>
       <div class="sos-noenergy-task60" id="noEnergyTask60" style="display:none">
         <div class="sos-brain-tip">O que você consegue fazer em 60 segundos? (jogar lixo, responder 1 mensagem, guardar 1 coisa)</div>
@@ -329,8 +329,8 @@
         <div class="detail-why" id="detailWhy"></div>
       </div>
       <div class="detail-header-actions">
-        <button class="btn-icon btn-edit-header" id="btnEditHeader" title="Editar">âœ️</button>
-        <button class="btn-icon" id="btnCloseDetail">âœ•</button>
+        <button class="btn-icon btn-edit-header" id="btnEditHeader" title="Editar">✏️</button>
+        <button class="btn-icon" id="btnCloseDetail">✕</button>
       </div>
     </div>
 
@@ -341,7 +341,6 @@
           <label>Nome</label>
           <div class="input-emoji-row">
             <input type="text" id="editTitleInput" maxlength="80">
-            <div class="emoji-suggest" id="editEmojiSuggest" style="display:none"></div>
           </div>
         </div>
         <div class="edit-field-group">
@@ -380,16 +379,16 @@
     <div class="badges-row" id="badgesRow"></div>
 
     <!-- Prazo da categoria -->
-    <div class="sub-detail-prazo" style="padding:0 24px 16px">
-      <label>📅 Prazo de conclusão</label>
-      <div class="sub-prazo-row">
-        <div class="datepicker-wrap" style="flex:1">
-          <button type="button" class="datepicker-btn" id="goalDeadlineDetailBtn">Selecionar data</button>
-          <button type="button" class="datepicker-clear" id="goalDeadlineDetailClear" style="display:none">âœ•</button>
-          <input type="hidden" id="goalDeadlineDetail">
-        </div>
-        <!-- Salvar agora fica dentro do calendário -->
+    <div class="detail-prazo-row" id="detailPrazoRow">
+      <label>📅 Prazo</label>
+      <!-- Modo manual (sem subcategorias) -->
+      <div class="datepicker-wrap" id="detailPrazoManual">
+        <button type="button" class="datepicker-btn" id="goalDeadlineDetailBtn">Selecionar data</button>
+        <button type="button" class="datepicker-clear" id="goalDeadlineDetailClear" style="display:none">✕</button>
+        <input type="hidden" id="goalDeadlineDetail">
       </div>
+      <!-- Modo automático (com subcategorias) -->
+      <span class="detail-prazo-auto" id="detailPrazoAuto" style="display:none"></span>
     </div>
 
     <!-- Charts -->
@@ -398,33 +397,19 @@
       <!-- Streak bar com meta -->
       <div class="dc-block" id="dcStreakBar"></div>
 
-      <!-- Heatmap 28d + Sparkline -->
-      <div class="dc-row">
-        <div class="dc-col">
-          <div class="dc-label">Últimos 28 dias</div>
-          <div id="dcHeatmap28"></div>
-        </div>
-        <div class="dc-col dc-col-spark">
-          <div id="dcSparkline"></div>
-        </div>
-      </div>
-
-      <!-- Barras semanais (8 semanas) -->
+      <!-- Progresso por prazo -->
       <div class="dc-block">
-        <div class="dc-label">Frequência por semana (8 semanas)</div>
-        <div class="dc-weekly-wrap">
-          <canvas id="chartWeekly"></canvas>
-        </div>
+        <span class="dc-label">📅 Progresso por prazo</span>
+        <div id="dcHeatmap28" style="margin-top:8px"></div>
       </div>
+      <canvas id="chartWeekly" style="display:none"></canvas>
 
-      <!-- Heatmap anual -->
-      <div class="dc-block">
-        <div class="dc-label-row">
-          <span class="dc-label" id="heatmapLabel">Histórico completo</span>
-          <button class="btn-share-goal" id="btnShareGoal" title="Compartilhar progresso">📤 Compartilhar</button>
-        </div>
-        <div class="heatmap365-wrap" id="heatmap365"></div>
+      <!-- Compartilhar -->
+      <div style="display:flex;justify-content:flex-end;padding:0 20px 10px">
+        <button class="btn-share-goal" id="btnShareGoal" title="Compartilhar progresso">📤 Compartilhar</button>
       </div>
+      <div id="heatmap365" style="display:none"></div>
+      <span id="heatmapLabel" style="display:none"></span>
 
     </div>
 
@@ -454,7 +439,7 @@
             <option value="3h+">⏱️ 3h+</option>
           </select>
           <button class="btn-sm-save" id="btnSaveSub">Salvar</button>
-          <button class="btn-sm-cancel" id="btnCancelSub">âœ•</button>
+          <button class="btn-sm-cancel" id="btnCancelSub">✕</button>
         </div>
       </div>
 
@@ -476,7 +461,7 @@
   <div class="modal modal-create">
     <div class="modal-header">
       <h2>🔥 Nova Meta</h2>
-      <button class="btn-icon" id="btnCloseModal">âœ•</button>
+      <button class="btn-icon" id="btnCloseModal">✕</button>
     </div>
     <form id="goalForm">
 
@@ -485,7 +470,6 @@
         <label>O que você quer conquistar?</label>
         <div class="input-emoji-row">
           <input type="text" id="goalTitle" placeholder="Ex: Faculdade, Academia, Leitura..." required maxlength="80">
-          <div class="emoji-suggest" id="goalEmojiSuggest" style="display:none"></div>
         </div>
       </div>
 
@@ -531,7 +515,7 @@
         <label>📅 Prazo <span class="label-hint">(opcional)</span></label>
         <div class="datepicker-wrap">
           <button type="button" class="datepicker-btn" id="goalDeadlineBtn">Selecionar data</button>
-          <button type="button" class="datepicker-clear" id="goalDeadlineClear" style="display:none">âœ•</button>
+          <button type="button" class="datepicker-clear" id="goalDeadlineClear" style="display:none">✕</button>
           <input type="hidden" id="goalDeadline">
         </div>
       </div>
@@ -547,7 +531,7 @@
 <!-- ===== DELETE GOAL MODAL ===== -->
 <div class="modal-overlay" id="deleteOverlay">
   <div class="modal modal-sm">
-    <div class="modal-header"><h2>âš ️ Desistir da meta?</h2></div>
+    <div class="modal-header"><h2>⚠️ Desistir da meta?</h2></div>
     <div class="delete-warning">
       <p>Você tem certeza? Isso apagará todo o progresso de <strong id="deleteGoalName"></strong>.</p>
       <div class="delete-streak-info" id="deleteStreakInfo"></div>
@@ -569,7 +553,7 @@
     <div class="chat-actions">
       <button class="btn-icon" id="btnFutureSelf" title="Visão do eu futuro">🔮</button>
       <button class="btn-icon" id="btnClearChat" title="Limpar">🗑️</button>
-      <button class="btn-icon" id="btnCloseChat">âœ•</button>
+      <button class="btn-icon" id="btnCloseChat">✕</button>
     </div>
   </div>
   <div class="chat-messages" id="chatMessages">
@@ -581,13 +565,13 @@
       <p>Clique em qualquer meta para ver detalhes e gráficos. Precisa de motivação? Fala comigo.</p>
     </div>
   </div>
+  <div class="chat-quit-wrap">
+    <button class="btn-quit" id="btnQuit">⚠️ Quero desistir de tudo</button>
+  </div>
   <div class="chat-input-area">
-    <div class="quit-btn-wrap">
-      <button class="btn-quit" id="btnQuit">âš ️ Quero desistir de tudo</button>
-    </div>
     <div class="input-row">
       <textarea class="chat-input" id="chatInput" placeholder="Fale com seu coach..." rows="1"></textarea>
-      <button class="btn-send" id="btnSend">âž¤</button>
+      <button class="btn-send" id="btnSend">➤</button>
     </div>
   </div>
 </div>
@@ -607,7 +591,7 @@
 <!-- ===== REPORT PANEL ===== -->
 <div class="report-overlay" id="reportOverlay" style="display:none">
   <div class="report-panel" id="reportPanel">
-    <button class="report-close" id="reportClose">âœ•</button>
+    <button class="report-close" id="reportClose">✕</button>
     <div class="report-mascot-wrap">
       <img src="ignite-mascot.png" class="report-mascot" alt="Ignis">
     </div>
@@ -631,9 +615,9 @@
 <div class="cal-popup" id="calPopup" style="display:none">
   <div class="cal-inner">
     <div class="cal-header">
-      <button class="cal-nav" id="calPrev">â€¹</button>
+      <button class="cal-nav" id="calPrev">‹</button>
       <span class="cal-month-label" id="calMonthLabel"></span>
-      <button class="cal-nav" id="calNext">â€º</button>
+      <button class="cal-nav" id="calNext">›</button>
     </div>
     <div class="cal-weekdays">
       <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
@@ -653,33 +637,42 @@
   <div class="modal modal-sub-detail">
     <div class="modal-header">
       <h2 id="subDetailTitle">Subcategoria</h2>
-      <button class="btn-icon" id="btnCloseSubDetail">âœ•</button>
+      <button class="btn-icon" id="btnCloseSubDetail">✕</button>
     </div>
-    <div class="sub-detail-stats">
-      <div class="detail-stat"><div class="ds-num" id="sdStreak">0</div><div class="ds-label">Streak</div></div>
+    <div class="detail-stats-row">
+      <div class="detail-stat"><div class="ds-num" id="sdStreak">0</div><div class="ds-label">Streak atual</div></div>
       <div class="detail-stat"><div class="ds-num" id="sdRecord">0</div><div class="ds-label">Recorde</div></div>
-      <div class="detail-stat"><div class="ds-num" id="sdTotal">0</div><div class="ds-label">Total</div></div>
+      <div class="detail-stat"><div class="ds-num" id="sdTotal">0</div><div class="ds-label">Total dias</div></div>
+      <div class="detail-stat"><div class="ds-num" id="sdRate" style="color:#f97316">0%</div><div class="ds-label">Taxa 30d</div></div>
     </div>
-    <div class="sub-detail-prazo">
-      <label>📅 Prazo de conclusão</label>
-      <div class="sub-prazo-row">
-        <div class="datepicker-wrap" style="flex:1">
-          <button type="button" class="datepicker-btn" id="sdDeadlineBtn">Selecionar data</button>
-          <button type="button" class="datepicker-clear" id="sdDeadlineClear" style="display:none">âœ•</button>
-          <input type="hidden" id="sdDeadline">
-        </div>
-        <button class="btn-sm-save" id="btnSaveSdDeadline">Salvar</button>
-        <button class="btn-sm-cancel" id="btnClearSdDeadline">Limpar</button>
+    <div class="detail-prazo-row">
+      <label>📅 Prazo</label>
+      <div class="datepicker-wrap">
+        <button type="button" class="datepicker-btn" id="sdDeadlineBtn">Selecionar data</button>
+        <button type="button" class="datepicker-clear" id="sdDeadlineClear" style="display:none">✕</button>
+        <input type="hidden" id="sdDeadline">
       </div>
+      <button class="btn-sm-save" id="btnSaveSdDeadline" style="display:none"></button>
+      <button class="btn-sm-cancel" id="btnClearSdDeadline" style="display:none"></button>
     </div>
-    <div class="sub-detail-heatmap">
-      <div class="chart-label" id="sdHeatmapLabel">Progresso</div>
-      <div class="heatmap365-wrap" id="sdHeatmap"></div>
+
+    <div class="dc-charts">
+      <!-- Streak bar -->
+      <div class="dc-block" id="sdStreakBar"></div>
+
+      <!-- Progresso por prazo -->
+      <div class="dc-block">
+        <span class="dc-label">📅 Progresso por prazo</span>
+        <div id="sdHeatmap28" style="margin-top:8px"></div>
+      </div>
+      <canvas id="sdChartWeekly" style="display:none"></canvas>
     </div>
+    <div id="sdHeatmap" style="display:none"></div>
+    <span id="sdHeatmapLabel" style="display:none"></span>
   </div>
 </div>
 
-<script src="app.js?v=57"></script>
+<script src="app.js?v=83"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

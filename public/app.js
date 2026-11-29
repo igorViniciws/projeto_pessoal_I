@@ -9,6 +9,7 @@ let cardCharts = {};
 let detailChart = null;
 let isChatOpen = false;
 let isSending = false;
+let _chatAbort = null;
 
 // ---- Mascot controller ----
 const Mascot = {
@@ -171,6 +172,21 @@ function flameSVG(streak, size = 48) {
   </div>`;
 }
 
+function currentStreak(checkIns) {
+  if (!checkIns || !checkIns.length) return 0;
+  const sorted = [...new Set(checkIns)].sort();
+  let streak = 0;
+  let d = new Date(); d.setHours(0,0,0,0);
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const ci = new Date(sorted[i] + 'T00:00:00');
+    const diff = Math.round((d - ci) / 86400000);
+    if (diff === 0) { streak++; d.setDate(d.getDate() - 1); }
+    else if (diff === 1) { streak++; d = ci; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+
 function flameClass(s) {
   if (s === 0) return 'flame-dead';
   if (s < 3) return 'flame-low';
@@ -216,21 +232,125 @@ function miniHeatmap28(checkIns) {
   return `<div class="hm-wrap">${cells}</div>`;
 }
 
+// Renderiza um bloco de células de heatmap com layout em semanas
+function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false) {
+  const DAY_LABELS = ['D','S','T','Q','Q','S','S'];
+  const pct = totalDays > 0 ? Math.round((doneCount / totalDays) * 100) : 0;
+  const headerLabels = DAY_LABELS.map(l =>
+    `<span class="dh-day-lbl">${l}</span>`).join('');
+  const cls = large ? 'dh-wrap dh-wrap-lg' : 'dh-wrap';
+  return `
+    <div class="${cls}">
+      ${label ? `<div class="dh-sub-label">${label}</div>` : ''}
+      <div class="dh-header">${headerLabels}</div>
+      <div class="dh-grid">${cells}</div>
+      <div class="dh-footer">
+        <span class="dh-progress-bar-wrap"><span class="dh-progress-bar-fill" style="width:${pct}%"></span></span>
+        <span class="dh-counter">${doneCount}/${totalDays} dias <span class="dh-pct">${pct}%</span></span>
+      </div>
+    </div>`;
+}
+
+function _buildCells(set, startD, totalDays, todayStr) {
+  let done = 0;
+  // Padding para alinhar ao dia da semana correto (0=Dom, 1=Seg, ...)
+  const startDow = startD.getDay(); // 0–6
+  const spacers = Array.from({length: startDow}, () =>
+    `<div class="dh-cell dh-spacer"></div>`).join('');
+
+  const cells = Array.from({length: totalDays}, (_, i) => {
+    const d = new Date(startD); d.setDate(d.getDate() + i);
+    const ds = d.toISOString().split('T')[0];
+    const isDone = set.has(ds);
+    const isFuture = ds > todayStr;
+    const isToday = ds === todayStr;
+    if (isDone) done++;
+    let cls = 'dh-cell';
+    if (isFuture) cls += ' dh-future';
+    else if (isDone) cls += ' dh-done';
+    if (isToday) cls += ' dh-today';
+    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}"></div>`;
+  }).join('');
+  return { cells: spacers + cells, done };
+}
+
+// Heatmap baseado no prazo de conclusão: N quadradinhos = N dias do início ao prazo
+function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
+  if (!deadline) return miniHeatmap28(checkIns);
+  const set = new Set(checkIns || []);
+  const todayStr = today();
+  const startStr = deadline >= todayStr ? todayStr : (createdAt || todayStr).split('T')[0];
+  const startD = new Date(startStr + 'T00:00:00');
+  const endD = new Date(deadline + 'T00:00:00');
+  const totalDays = Math.round((endD - startD) / 86400000) + 1;
+  if (totalDays <= 0 || totalDays > 365) return miniHeatmap28(checkIns);
+
+  const { cells, done } = _buildCells(set, startD, totalDays, todayStr);
+  return _buildDeadlineBlock(cells, done, totalDays, '', large);
+}
+
+// Heatmap da categoria com subcategorias: grid único com soma de todos os dias
+function categoryDeadlineHeatmap(subs) {
+  const todayStr = today();
+  const subsWithDeadline = subs.filter(s => s.deadline);
+  if (!subsWithDeadline.length) return miniHeatmap28([]);
+
+  // Monta todas as células concatenadas em sequência
+  let allCells = '';
+  let totalDays = 0;
+  let totalDone = 0;
+  let firstSub = true;
+
+  subsWithDeadline.forEach(sub => {
+    const set = new Set(sub.checkIns || []);
+    const startStr = sub.deadline >= todayStr ? todayStr : (sub.createdAt || todayStr).split('T')[0];
+    const startD = new Date(startStr + 'T00:00:00');
+    const endD = new Date(sub.deadline + 'T00:00:00');
+    const days = Math.round((endD - startD) / 86400000) + 1;
+    if (days <= 0 || days > 365) return;
+
+    // Separador visual entre subs (só a partir da segunda)
+    if (!firstSub) {
+      allCells += `<div class="dh-cell dh-sep-inline" title="${sub.icon} ${sub.name}"></div>`;
+      totalDays++;
+    }
+    firstSub = false;
+
+    for (let i = 0; i < days; i++) {
+      const d = new Date(startD); d.setDate(d.getDate() + i);
+      const ds = d.toISOString().split('T')[0];
+      const isDone = set.has(ds);
+      const isFuture = ds > todayStr;
+      const isToday = ds === todayStr;
+      if (isDone) totalDone++;
+      let cls = 'dh-cell';
+      if (isFuture) cls += ' dh-future';
+      else if (isDone) cls += ' dh-done';
+      if (isToday) cls += ' dh-today';
+      allCells += `<div class="${cls}" title="${sub.icon} ${sub.name}: ${ds}${isDone?' ✓':''}"></div>`;
+      totalDays++;
+    }
+  });
+
+  if (!totalDays) return miniHeatmap28([]);
+  return _buildDeadlineBlock(allCells, totalDone, totalDays, '', true);
+}
+
 // ---- Streak bar com meta ----
 function streakBar(streak, longest) {
   const targets = [7, 14, 21, 30, 60, 90, 180, 365];
   const nextTarget = targets.find(t => t > streak) || 365;
   const prevTarget = targets.filter(t => t <= streak).pop() || 0;
   const pct = nextTarget === prevTarget ? 100 : Math.round(((streak - prevTarget) / (nextTarget - prevTarget)) * 100);
-  const label = streak >= 365 ? '🏆 Lendário' : `Meta: ${nextTarget}d`;
+  const nextLabel = streak >= 365 ? '🏆 Lendário!' : `Próxima conquista: ${nextTarget} dias seguidos`;
   return `<div class="streak-bar-wrap">
     <div class="streak-bar-labels">
-      <span class="streak-bar-current">🔥 ${streak} dias</span>
-      <span class="streak-bar-target">${label}</span>
+      <span class="streak-bar-current">🔥 Sequência atual: <strong>${streak} ${streak===1?'dia':'dias'} seguidos</strong></span>
     </div>
-    <div class="streak-bar-track">
+    <div class="streak-bar-track" title="${pct}% para ${nextTarget} dias">
       <div class="streak-bar-fill" style="width:${pct}%"></div>
     </div>
+    <div class="streak-bar-next">${nextLabel} <span style="opacity:.5">(${pct}%)</span></div>
   </div>`;
 }
 
@@ -423,7 +543,7 @@ function renderCard(goal) {
                📓 Marque as ${hasSubs} subcategoria${hasSubs>1?'s':''}
              </button>`
           : `<button class="btn-quick-checkin" data-id="${goal.id}" ${doneToday?'disabled':''}>
-               ${doneToday ? '✏ Feito hoje!' : '🔥 Feito'}
+               ${doneToday ? '✓ Feito hoje!' : '🔥 Feito'}
              </button>`
         }
         ${!hasSubs ? (() => {
@@ -507,7 +627,7 @@ function openOfensivaModal() {
     <div class="sub-edit-modal ofensiva-modal">
       <div class="sub-edit-header">
         <span>⚔️ ${isActive ? 'Alterar Ofensiva' : 'Iniciar Ofensiva'}</span>
-        <button class="btn-icon" id="btnCloseOfensiva">✏</button>
+        <button class="btn-icon" id="btnCloseOfensiva">✕</button>
       </div>
       <p class="ofensiva-desc">${isActive ? `Ofensiva atual: <strong>${globalOfensiva.days} dias</strong>. Escolha uma nova duração:` : 'Declare guerra a todas as suas metas. Escolha quantos dias de comprometimento total:'}</p>
       <div class="ofensiva-days-grid">
@@ -608,46 +728,102 @@ function populateDetail(goal) {
   const catMap = { saude:'Treinos', estudos:'Disciplinas', carreira:'Projetos', financas:'Categorias', habito:'Tarefas', outro:'Itens' };
   document.getElementById('subSectionTitle').textContent = catMap[goal.category] || 'Subcategorias';
 
-  // Prazo da categoria no detalhe
+  // Quando há subcategorias, agrega dados delas para gráficos e prazo
+  const subs = goal.subcategories || [];
+  const hasSubs2 = subs.length > 0;
+
+  // Prazo da categoria: manual se sem subs, automático (bloqueado) se tem subs
   const dlHidden = document.getElementById('goalDeadlineDetail');
   const dlBtn = document.getElementById('goalDeadlineDetailBtn');
   const dlClr = document.getElementById('goalDeadlineDetailClear');
-  if (dlHidden) dlHidden.value = goal.deadline || '';
-  if (dlBtn) { dlBtn.textContent = goal.deadline ? formatCalDate(goal.deadline) : 'Selecionar data'; dlBtn.classList.toggle('datepicker-btn-active', !!goal.deadline); }
-  if (dlClr) dlClr.style.display = goal.deadline ? 'inline-flex' : 'none';
-  // botão salvar agora fica dentro do calendário
+  const detailPrazoManual = document.getElementById('detailPrazoManual');
+  const detailPrazoAuto = document.getElementById('detailPrazoAuto');
+
+  let effectiveDeadline = goal.deadline || '';
+
+  if (hasSubs2) {
+    // Bloqueia edição manual e mostra prazo calculado das subcategorias
+    if (detailPrazoManual) detailPrazoManual.style.display = 'none';
+    const subDeadlines = subs.map(s => s.deadline).filter(Boolean).sort();
+    if (subDeadlines.length > 0) {
+      effectiveDeadline = subDeadlines[subDeadlines.length - 1];
+      if (detailPrazoAuto) {
+        detailPrazoAuto.style.display = '';
+        detailPrazoAuto.textContent = `${formatCalDate(effectiveDeadline)} (calculado pelas subcategorias)`;
+      }
+    } else {
+      if (detailPrazoAuto) {
+        detailPrazoAuto.style.display = '';
+        detailPrazoAuto.textContent = 'Defina prazos nas subcategorias';
+        detailPrazoAuto.style.opacity = '0.5';
+      }
+    }
+  } else {
+    // Modo manual
+    if (detailPrazoManual) detailPrazoManual.style.display = '';
+    if (detailPrazoAuto) detailPrazoAuto.style.display = 'none';
+    if (dlHidden) dlHidden.value = goal.deadline || '';
+    if (dlBtn) { dlBtn.textContent = goal.deadline ? formatCalDate(goal.deadline) : 'Selecionar data'; dlBtn.classList.toggle('datepicker-btn-active', !!goal.deadline); }
+    if (dlClr) dlClr.style.display = goal.deadline ? 'inline-flex' : 'none';
+  }
+
+  // Check-ins efetivos: se tem subcategorias, combina os check-ins de todas elas
+  let effectiveCheckIns = goal.checkIns || [];
+  if (hasSubs2) {
+    const allDates = new Set();
+    subs.forEach(sub => (sub.checkIns || []).forEach(d => allDates.add(d)));
+    effectiveCheckIns = [...allDates].sort();
+  }
+  const effectiveStreak = currentStreak(effectiveCheckIns);
+  const effectiveLongest = hasSubs2
+    ? Math.max(...subs.map(sub => sub.longestStreak || 0), 0)
+    : (goal.longestStreak || 0);
+
+  // Atualiza stats com dados efetivos
+  if (hasSubs2) {
+    document.getElementById('dStreak').textContent = effectiveStreak;
+    document.getElementById('dRecord').textContent = effectiveLongest;
+    document.getElementById('dTotal').textContent = effectiveCheckIns.length;
+    document.getElementById('dRate').textContent = completionRate(effectiveCheckIns, 30) + '%';
+  }
 
   // Gráficos no popup
   const sb = document.getElementById('dcStreakBar');
-  if (sb) sb.innerHTML = streakBar(s, goal.longestStreak || 0);
+  if (sb) sb.innerHTML = streakBar(effectiveStreak, effectiveLongest);
   const hm28 = document.getElementById('dcHeatmap28');
-  if (hm28) hm28.innerHTML = miniHeatmap28(goal.checkIns);
+  if (hm28) {
+    if (hasSubs2) {
+      hm28.innerHTML = categoryDeadlineHeatmap(subs);
+    } else {
+      hm28.innerHTML = deadlineHeatmap(goal.checkIns, goal.createdAt, goal.deadline);
+    }
+  }
   const sp = document.getElementById('dcSparkline');
-  if (sp) sp.innerHTML = sparkline4w(goal.checkIns);
+  if (sp) sp.innerHTML = sparkline4w(effectiveCheckIns);
 
-  // Heatmap com janela definida pelo prazo da meta
-  renderHeatmap365(goal.checkIns, goal.notes || {}, goal.createdAt, goal.deadline);
-  renderBadges(goal.badges || []);
+  // Heatmap com janela definida pelo prazo efetivo
+  renderHeatmap365(effectiveCheckIns, goal.notes || {}, goal.createdAt, effectiveDeadline);
+  // Badges removidos do modal de detalhes
 
   // Weekly chart
-  renderWeeklyChart(goal.checkIns);
+  // gráfico semanal removido
 
   // Subcategories
   renderSubs(goal);
 
   // Main check-in button
   const btn = document.getElementById('btnMainCheckin');
-  const hasSubs = (goal.subcategories || []).length > 0;
+  const hasSubs = hasSubs2;
   if (hasSubs) {
     const doneCount = (goal.subcategories || []).filter(s => s.checkedInToday).length;
     const total = goal.subcategories.length;
     btn.textContent = doneCount === total
-      ? `✏ Tudo feito hoje! (${doneCount}/${total})`
+      ? `✓ Tudo feito hoje! (${doneCount}/${total})`
       : `📓 ${doneCount}/${total} subcategorias feitas`;
     btn.disabled = true;
     btn.title = 'Marque cada subcategoria individualmente';
   } else if (goal.checkedInToday) {
-    btn.textContent = '✏ Feito hoje!';
+    btn.textContent = '✓ Feito hoje!';
     btn.disabled = true;
     btn.title = '';
   } else {
@@ -734,7 +910,7 @@ function renderHeatmap365(checkIns, notes, createdAt, deadline) {
       const done = set.has(ds);
       const note = notes?.[ds];
       let cls = isFuture ? 'hm-future' : done ? 'hm-done' : 'hm-empty';
-      const title = `${ds}${done ? ' ✏' : ''}${note ? ' — '+note : ''}`;
+      const title = `${ds}${done ? ' ✓' : ''}${note ? ' — '+note : ''}`;
       gridHtml += `<div class="hm365-cell ${cls}" title="${title}"></div>`;
     });
     gridHtml += '</div>';
@@ -988,7 +1164,7 @@ function openTimer(goalId, subId, label, anchorEl) {
       <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p?' tp-preset-active':''}" data-min="${p}">${p}min</button>`).join('')}</div>
       <div class="tp-custom-row">
         <input class="tp-custom-input" id="tp-custom-${key}" type="number" min="1" max="180" placeholder="ou digite (min)" value="${selectedMin||''}">
-        <button class="tp-start">■ Iniciar</button>
+        <button class="tp-start">▶ Iniciar</button>
       </div>`;
   }
 
@@ -1138,7 +1314,7 @@ function renderSubs(goal) {
         ${s.duration ? `<span class="sub-duration-pill">⏱️${s.duration}</span>` : ''}
         <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">${timerLabel}</button>
         <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✨️</button>
-        <button class="sub-card-del" data-subid="${s.id}" title="Remover">✏</button>
+        <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
       </div>
       <div class="sub-card-stats">
         <div class="sub-mini-stat">
@@ -1156,7 +1332,7 @@ function renderSubs(goal) {
       </div>
       ${subMini7(s.checkIns)}
       <button class="btn-sub-checkin" data-subid="${s.id}" ${done?'disabled':''}>
-        ${done ? '✏ Feito hoje!' : '🔥 Feito'}
+        ${done ? '✓ Feito hoje!' : '🔥 Feito'}
       </button>
     </div>`;
   }).join('');
@@ -1178,18 +1354,34 @@ function renderSubs(goal) {
 
 // ---- Sub detail modal ----
 let _sdGoal = null, _sdSub = null;
+let _sdChart = null;
 function openSubDetail(goal, sub) {
   _sdGoal = goal; _sdSub = sub;
   document.getElementById('subDetailTitle').textContent = `${sub.icon} ${sub.name}`;
-  document.getElementById('sdStreak').textContent = sub.streak || 0;
+  const streak = sub.streak || 0;
+  document.getElementById('sdStreak').textContent = streak;
   document.getElementById('sdRecord').textContent = sub.longestStreak || 0;
   document.getElementById('sdTotal').textContent = sub.checkIns?.length || 0;
+  const sdRate = document.getElementById('sdRate');
+  if (sdRate) sdRate.textContent = completionRate(sub.checkIns, 30) + '%';
   const sdHidden = document.getElementById('sdDeadline');
   const sdBtn = document.getElementById('sdDeadlineBtn');
   const sdClr = document.getElementById('sdDeadlineClear');
   if (sdHidden) sdHidden.value = sub.deadline || '';
   if (sdBtn) { sdBtn.textContent = sub.deadline ? formatCalDate(sub.deadline) : 'Selecionar data'; sdBtn.classList.toggle('datepicker-btn-active', !!sub.deadline); }
   if (sdClr) sdClr.style.display = sub.deadline ? 'inline-flex' : 'none';
+
+  // Streak bar
+  const sdSB = document.getElementById('sdStreakBar');
+  if (sdSB) sdSB.innerHTML = streakBar(streak, sub.longestStreak || 0);
+
+  // 28-day heatmap
+  const sdHm28 = document.getElementById('sdHeatmap28');
+  if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(sub.checkIns, sub.createdAt, sub.deadline, true);
+
+  // Weekly chart
+  // gráfico semanal removido
+
   renderSubHeatmap(sub);
   document.getElementById('subDetailOverlay').classList.add('active');
 }
@@ -1233,7 +1425,7 @@ function renderSubHeatmap(sub) {
       const isFuture = ds > todayStr;
       const done = set.has(ds);
       let cls = isFuture ? 'hm-future' : done ? 'hm-done' : 'hm-empty';
-      gridHtml += `<div class="hm365-cell ${cls}" title="${ds}${done?' ✏':''}"></div>`;
+      gridHtml += `<div class="hm365-cell ${cls}" title="${ds}${done?' ✓':''}"></div>`;
     });
     gridHtml += '</div>';
   });
@@ -1242,24 +1434,7 @@ function renderSubHeatmap(sub) {
 }
 document.getElementById('btnCloseSubDetail').addEventListener('click', () => document.getElementById('subDetailOverlay').classList.remove('active'));
 document.getElementById('subDetailOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('active'); });
-document.getElementById('btnSaveSdDeadline').addEventListener('click', async () => {
-  if (!_sdGoal || !_sdSub) return;
-  const dl = document.getElementById('sdDeadline').value;
-  const r = await fetch(`/api/goals/${_sdGoal.id}/subcategories/${_sdSub.id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ deadline: dl || null }) });
-  if (r.ok) {
-    const updated = await r.json();
-    _sdSub = { ..._sdSub, deadline: dl || null };
-    const goal = await (await fetch(`/api/goals/${_sdGoal.id}`)).json();
-    currentDetailGoal = goal;
-    renderSubs(goal);
-    renderSubHeatmap(_sdSub);
-    showToast(dl ? `Prazo definido: ${dl}` : 'Prazo removido.', 'success');
-  }
-});
-document.getElementById('btnClearSdDeadline').addEventListener('click', () => {
-  document.getElementById('sdDeadline').value = '';
-  document.getElementById('btnSaveSdDeadline').click();
-});
+// btnSaveSdDeadline/btnClearSdDeadline hidden — auto-save via calendar onChange
 
 // ---- Sub check-in ----
 async function subCheckin(goalId, subId) {
@@ -1381,16 +1556,16 @@ function openEditPanel() {
   document.getElementById('editTitleInput').focus();
 }
 
-// Auto-emoji no campo de edição
+// Auto-emoji no campo de edição de categoria
 document.getElementById('editTitleInput').addEventListener('input', function() {
   const emoji = detectEmoji(this.value);
-  const suggest = document.getElementById('editEmojiSuggest');
   if (emoji) {
     editingIcon = emoji;
-    suggest.textContent = emoji;
-    suggest.style.display = 'flex';
-  } else {
-    suggest.style.display = 'none';
+    const suggest = document.getElementById('editEmojiSuggest');
+    if (suggest) suggest.style.display = 'none';
+    // Anima o ícone de preview na edição
+    const flame = document.getElementById('detailFlame');
+    if (flame) { flame.classList.remove('emoji-flash'); void flame.offsetWidth; flame.classList.add('emoji-flash'); }
   }
 });
 
@@ -1421,7 +1596,7 @@ document.getElementById('btnSaveEdit').addEventListener('click', async () => {
     if (idx >= 0) { goals[idx] = updated; renderGoals(); }
     populateDetail(updated);
     closeEditPanel();
-    showToast('✏ Atualizado!', 'success');
+    showToast('✓ Atualizado!', 'success');
   } else { showToast('Erro ao salvar', 'error'); }
 });
 
@@ -1444,7 +1619,7 @@ function openSubEditModal(goalId, subId) {
     <div class="sub-edit-modal">
       <div class="sub-edit-header">
         <span>Editar subcategoria</span>
-        <button class="btn-icon" id="btnCloseSubEdit">✏</button>
+        <button class="btn-icon" id="btnCloseSubEdit">✕</button>
       </div>
       <div class="sub-edit-name-row">
         <span class="sub-edit-preview" id="subEditPreview">${sub.icon}</span>
@@ -1485,6 +1660,16 @@ function openSubEditModal(goalId, subId) {
   document.getElementById('btnCancelSubEdit').addEventListener('click', close);
   modal.addEventListener('click', e => { if (e.target === modal) close(); });
 
+  // Auto-emoji ao digitar o nome
+  document.getElementById('subEditName').addEventListener('input', function() {
+    const emoji = detectEmoji(this.value);
+    if (emoji) {
+      selectedIcon = emoji;
+      const preview = document.getElementById('subEditPreview');
+      if (preview) { preview.textContent = emoji; preview.classList.remove('emoji-flash'); void preview.offsetWidth; preview.classList.add('emoji-flash'); }
+    }
+  });
+
   document.getElementById('btnSaveSubEdit').addEventListener('click', async () => {
     const name = document.getElementById('subEditName').value.trim();
     if (!name) { showToast('Nome não pode ser vazio', 'error'); return; }
@@ -1501,7 +1686,7 @@ function openSubEditModal(goalId, subId) {
       if (idx >= 0) { goals[idx] = goal; renderGoals(); }
       renderSubs(goal);
       close();
-      showToast('✏ Subcategoria atualizada!', 'success');
+      showToast('✓ Subcategoria atualizada!', 'success');
     } else { showToast('Erro ao salvar', 'error'); }
   });
 }
@@ -1611,7 +1796,7 @@ function renderPendingSubs() {
       <span>${s.icon}</span>
       <span>${esc(s.name)}</span>
       ${s.duration ? `<span class="pending-sub-dur">⏱️${s.duration}</span>` : ''}
-      <button type="button" class="pending-sub-remove" data-idx="${i}">✏</button>
+      <button type="button" class="pending-sub-remove" data-idx="${i}">✕</button>
     </div>`).join('');
   list.querySelectorAll('.pending-sub-remove').forEach(b =>
     b.addEventListener('click', () => { pendingSubs.splice(+b.dataset.idx, 1); renderPendingSubs(); })
@@ -1700,26 +1885,37 @@ function applyEmojiSuggest(text) {
 document.getElementById('goalTitle').addEventListener('input', function() {
   document.getElementById('categoryInput').value = this.value;
   document.getElementById('outroCustomInput').value = this.value;
-  applyEmojiSuggest(this.value);
+  const emoji = detectEmoji(this.value);
+  if (emoji) {
+    createSelectedIcon = emoji;
+    const suggest = document.getElementById('goalEmojiSuggest');
+    if (suggest) suggest.style.display = 'none';
+    const btn = document.getElementById('goalIconPreviewBtn');
+    if (btn) { btn.textContent = emoji; btn.classList.remove('emoji-flash'); void btn.offsetWidth; btn.classList.add('emoji-flash'); }
+  }
 });
 
 // ---- Auto-emoji: sub name (detail modal) ----
 let _subIconVal = '📒';
 document.getElementById('subName').addEventListener('input', function() {
-  const emoji = detectEmoji(this.value) || '📒';
-  _subIconVal = emoji;
-  document.getElementById('subIcon').value = emoji;
-  const btn = document.getElementById('subIconBtn');
-  if (btn) { btn.textContent = emoji; btn.classList.add('emoji-flash'); setTimeout(() => btn.classList.remove('emoji-flash'), 400); }
+  const emoji = detectEmoji(this.value);
+  if (emoji) {
+    _subIconVal = emoji;
+    document.getElementById('subIcon').value = emoji;
+    const btn = document.getElementById('subIconBtn');
+    if (btn) { btn.textContent = emoji; btn.classList.remove('emoji-flash'); void btn.offsetWidth; btn.classList.add('emoji-flash'); }
+  }
 });
 
 // ---- Auto-emoji: pending sub name (create modal) ----
 let _pendingSubIcon = '📒';
 document.getElementById('pendingSubName').addEventListener('input', function() {
-  const emoji = detectEmoji(this.value) || '📒';
-  _pendingSubIcon = emoji;
-  const btn = document.getElementById('pendingSubIconBtn');
-  if (btn) { btn.textContent = emoji; btn.classList.add('emoji-flash'); setTimeout(() => btn.classList.remove('emoji-flash'), 400); }
+  const emoji = detectEmoji(this.value);
+  if (emoji) {
+    _pendingSubIcon = emoji;
+    const btn = document.getElementById('pendingSubIconBtn');
+    if (btn) { btn.textContent = emoji; btn.classList.remove('emoji-flash'); void btn.offsetWidth; btn.classList.add('emoji-flash'); }
+  }
 });
 
 // Add pending sub
@@ -1821,12 +2017,14 @@ document.getElementById('btnCloseChat').addEventListener('click', closeChat);
 document.getElementById('chatOverlay').addEventListener('click', closeChat);
 
 async function sendMessage(message, mode = 'normal') {
-  if (isSending || !message.trim()) return;
+  if (!message.trim()) return;
+
+  // Cancela qualquer request anterior em andamento
+  if (_chatAbort) { _chatAbort.abort(); _chatAbort = null; }
   isSending = true;
   document.getElementById('btnSend').disabled = true;
   if (!isChatOpen) openChat();
 
-  // Mascot reacts to mode
   if (mode === 'quit') Mascot.angry();
   else Mascot.thinking();
 
@@ -1840,18 +2038,27 @@ async function sendMessage(message, mode = 'normal') {
   typingDiv.innerHTML = `<div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>`;
   msgs.appendChild(typingDiv);
   msgs.scrollTop = msgs.scrollHeight;
+
+  const controller = new AbortController();
+  _chatAbort = controller;
+
   try {
-    const res = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message, mode, checkSummary: getCheckSummary()}) });
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, mode, checkSummary: getCheckSummary() }),
+      signal: controller.signal
+    });
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let full = '';
     let started = false;
     typingDiv.innerHTML = `<div class="msg-bubble"></div>`;
     const bubble = typingDiv.querySelector('.msg-bubble');
-    while(true) {
-      const {done, value} = await reader.read();
+    while (true) {
+      const { done, value } = await reader.read();
       if (done) break;
-      const chunk = decoder.decode(value, {stream:true});
+      const chunk = decoder.decode(value, { stream: true });
       for (const line of chunk.split('\n')) {
         if (!line.startsWith('data: ')) continue;
         try {
@@ -1863,15 +2070,21 @@ async function sendMessage(message, mode = 'normal') {
             msgs.scrollTop = msgs.scrollHeight;
           }
           if (d.error) { bubble.innerHTML = `<em style="color:var(--danger)">Erro: ${esc(d.error)}</em>`; }
-        } catch(e) {}
+        } catch (e) {}
       }
     }
-  } catch(e) {
-    typingDiv.querySelector('.msg-bubble').innerHTML = `<em style="color:var(--danger)">Erro de conexão.</em>`;
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      typingDiv.querySelector('.msg-bubble').innerHTML = `<em style="color:var(--danger)">Erro de conexão.</em>`;
+    } else {
+      typingDiv.remove(); // remove o bubble se foi cancelado
+    }
+  } finally {
+    if (_chatAbort === controller) _chatAbort = null;
+    Mascot.idle();
+    isSending = false;
+    document.getElementById('btnSend').disabled = false;
   }
-  Mascot.idle();
-  isSending = false;
-  document.getElementById('btnSend').disabled = false;
 }
 
 function formatMsg(text) { return esc(text).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>'); }
@@ -2100,8 +2313,20 @@ document.getElementById('calSaveBtn').addEventListener('click', e => { e.stopPro
 // Wire up buttons
 document.getElementById('goalDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
 document.getElementById('goalDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
-document.getElementById('sdDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('sdDeadline','sdDeadlineBtn','sdDeadlineClear',null); });
-document.getElementById('sdDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('sdDeadline','sdDeadlineBtn','sdDeadlineClear',null); });
+async function saveSdDeadline(dl) {
+  if (!_sdGoal || !_sdSub) return;
+  const r = await fetch(`/api/goals/${_sdGoal.id}/subcategories/${_sdSub.id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ deadline: dl || null }) });
+  if (r.ok) {
+    _sdSub = { ..._sdSub, deadline: dl || null };
+    const goal = await (await fetch(`/api/goals/${_sdGoal.id}`)).json();
+    currentDetailGoal = goal; renderSubs(goal);
+    const sdHm28 = document.getElementById('sdHeatmap28');
+    if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(_sdSub.checkIns, _sdSub.createdAt, _sdSub.deadline, true);
+    showToast(dl ? `Prazo: ${formatCalDate(dl)}` : 'Prazo removido.', 'success');
+  }
+}
+document.getElementById('sdDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('sdDeadline','sdDeadlineBtn','sdDeadlineClear', dl => saveSdDeadline(dl)); });
+document.getElementById('sdDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('sdDeadline','sdDeadlineBtn','sdDeadlineClear', null); saveSdDeadline(null); });
 document.getElementById('goalDeadlineDetailBtn').addEventListener('click', e => {
   e.stopPropagation();
   openCalendar('goalDeadlineDetail','goalDeadlineDetailBtn','goalDeadlineDetailClear', dl => {
@@ -2195,9 +2420,9 @@ async function openReport(type) {
           <span class="rg-icon">${g.icon}</span>
           <div class="rg-info">
             <div class="rg-name">${esc(g.title)}</div>
-            ${g.subs?.length ? `<div class="rg-subs">${g.subs.map(s=>`${s.icon}${esc(s.name)} ■${s.count}`).join(' · ')}</div>` : ''}
+            ${g.subs?.length ? `<div class="rg-subs">${g.subs.map(s=>`${s.icon}${esc(s.name)} ×${s.count}`).join(' · ')}</div>` : ''}
           </div>
-          <div class="rg-count">${g.count}■</div>
+          <div class="rg-count">${g.count}×</div>
           ${g.streak > 0 ? `<div class="rg-streak">🔥${g.streak}</div>` : ''}
         </div>`).join('');
     }
@@ -2212,6 +2437,38 @@ document.querySelectorAll('.report-tab').forEach(t => t.addEventListener('click'
 document.getElementById('btnOpenReport').addEventListener('click', () => openReport(_reportType));
 
 // ---- Toast ----
+function showMlPicker(onConfirm) {
+  const existing = document.getElementById('mlPickerOverlay');
+  if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'mlPickerOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+  overlay.innerHTML = `
+    <div style="background:#12121a;border:1px solid rgba(96,165,250,.3);border-radius:20px;padding:24px;width:100%;max-width:320px;animation:popIn .2s cubic-bezier(.34,1.56,.64,1)">
+      <div style="font-size:16px;font-weight:800;color:#fff;margin-bottom:16px;text-align:center">💧 Adicionar ml</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;justify-content:center">
+        ${[100,150,200,300,400,500].map(v=>`<button onclick="document.getElementById('mlInput').value=${v}" style="padding:8px 14px;border-radius:50px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.1);color:#60a5fa;font-size:13px;font-weight:700;cursor:pointer">${v} ml</button>`).join('')}
+      </div>
+      <input id="mlInput" type="number" min="1" max="5000" placeholder="Quantidade em ml" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.07);border:1px solid rgba(96,165,250,.4);border-radius:12px;color:#fff;font-size:16px;padding:12px 16px;text-align:center;outline:none;font-family:inherit;margin-bottom:14px">
+      <div style="display:flex;gap:8px">
+        <button id="mlCancel" style="flex:1;padding:12px;border-radius:50px;border:1px solid rgba(255,255,255,.12);background:none;color:rgba(255,255,255,.5);font-size:14px;font-weight:600;cursor:pointer">Cancelar</button>
+        <button id="mlConfirm" style="flex:1;padding:12px;border-radius:50px;border:none;background:linear-gradient(135deg,#60a5fa,#3b82f6);color:#fff;font-size:14px;font-weight:700;cursor:pointer">Adicionar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const input = document.getElementById('mlInput');
+  input.focus();
+  const close = () => overlay.remove();
+  document.getElementById('mlCancel').onclick = close;
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  document.getElementById('mlConfirm').onclick = () => {
+    const val = parseInt(input.value) || 0;
+    close();
+    onConfirm(val);
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('mlConfirm').click(); });
+}
+
 function showToast(msg, type='success') {
   const e = document.querySelector('.toast');
   if (e) e.remove();
@@ -2338,31 +2595,33 @@ function setGroupValue(group, val) {
   saveGroupHistory(h);
 }
 
-// ---- 7-day sparkline for group ----
+// ---- 7-day bar chart for group ----
 function groupSparkline(group, goal) {
   const h = loadGroupHistory();
   const gh = h[group] || {};
   const vals = Array.from({length:7}, (_, i) => gh[dateMinusDays(6-i)] || 0);
   const maxV = Math.max(...vals, goal || 1);
-  const W=160, H=48, pad=8;
-  const pts = vals.map((v,i) => {
-    const x = pad + (i/6)*(W-pad*2);
-    const y = H - pad - ((v/maxV)*(H-pad*2));
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
-  const goalY = goal > 0 ? (H - pad - ((Math.min(goal,maxV)/maxV)*(H-pad*2))).toFixed(1) : null;
+  const goalPct = goal > 0 ? Math.min((goal / maxV) * 100, 100) : null;
   const days = Array.from({length:7}, (_,i) => {
     const d = new Date(); d.setDate(d.getDate()-(6-i));
     return ['D','S','T','Q','Q','S','S'][d.getDay()];
   });
-  return `<div class="grp-chart-wrap">
-    <svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-      ${goalY ? `<line x1="${pad}" y1="${goalY}" x2="${W-pad}" y2="${goalY}" stroke="rgba(249,115,22,.35)" stroke-width="1" stroke-dasharray="4,3"/>` : ''}
-      <polyline points="${pts}" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-      ${vals.map((v,i) => { const x=pad+(i/6)*(W-pad*2); const y=H-pad-((v/maxV)*(H-pad*2)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${v>=goal&&goal>0?'#4ade80':'#f97316'}"/>`; }).join('')}
-    </svg>
-    <div class="grp-chart-days">${days.map(d=>`<span>${d}</span>`).join('')}</div>
-  </div>`;
+  const todayIdx = 6;
+  const bars = vals.map((v, i) => {
+    const pct = maxV > 0 ? Math.max((v / maxV) * 100, v > 0 ? 6 : 0) : 0;
+    const reached = goal > 0 && v >= goal;
+    const isToday = i === todayIdx;
+    const color = reached ? '#4ade80' : isToday ? '#f97316' : 'rgba(249,115,22,.5)';
+    const bg = v === 0 ? 'rgba(255,255,255,.06)' : color;
+    return `<div class="grp-bar-col">
+      <div class="grp-bar-track">
+        ${goalPct !== null ? `<div class="grp-bar-goal-line" style="bottom:${goalPct}%"></div>` : ''}
+        <div class="grp-bar-fill" style="height:${pct}%;background:${bg}"></div>
+      </div>
+      <span class="grp-bar-day${isToday?' grp-bar-today':''}">${days[i]}</span>
+    </div>`;
+  }).join('');
+  return `<div class="grp-chart-wrap"><div class="grp-bar-chart">${bars}</div></div>`;
 }
 
 // ---- Active timers ----
@@ -2396,7 +2655,7 @@ function _openCheckEditModal_UNUSED() {
     <div class="sub-edit-modal" style="max-width:420px">
       <div class="sub-edit-header">
         <span>✨️ Editar Check Diário</span>
-        <button class="btn-icon" id="btnCloseCheckEdit">✏</button>
+        <button class="btn-icon" id="btnCloseCheckEdit">✕</button>
       </div>
       <div id="checkEditList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto;margin-bottom:14px"></div>
       <div class="check-add-section">
@@ -2433,7 +2692,7 @@ function _openCheckEditModal_UNUSED() {
         <div class="check-edit-row" data-idx="${item._idx}">
           <span style="font-size:16px">${item.icon}</span>
           <span style="flex:1;font-size:13px">${item.label}</span>
-          <button class="check-edit-del" data-idx="${item._idx}" title="Apagar item">✏</button>
+          <button class="check-edit-del" data-idx="${item._idx}" title="Apagar item">✕</button>
         </div>`).join('');
       return `
         <div class="check-edit-group">
@@ -2548,7 +2807,7 @@ function openCategoryPicker() {
   sheet.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
       <span style="font-size:17px;font-weight:800;color:#fff">Adicionar categoria</span>
-      <button id="cpClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✏</button>
+      <button id="cpClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✕</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>`;
   overlay.appendChild(sheet);
@@ -2757,7 +3016,7 @@ function openCategoryDetail(name) {
             <div style="height:100%;width:${pctE}%;background:${done?'#4ade80':cat.color};border-radius:99px;transition:width .3s;" id="cdTimerBar"></div>
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <button class="cat-w-btn cat-w-add" id="cdTimerToggle"${done?' disabled':''} style="${done?'opacity:.4;cursor:default':''}"> ${running?'⏸ Pausar':'■ Iniciar'}</button>
+            <button class="cat-w-btn cat-w-add" id="cdTimerToggle"${done?' disabled':''} style="${done?'opacity:.4;cursor:default':''}"> ${running?'⏸ Pausar':'▶ Iniciar'}</button>
             <button class="cat-w-btn" id="cdTimerReset">↻ Reiniciar</button>
           </div>
           <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
@@ -2841,7 +3100,7 @@ function openCategoryDetail(name) {
             <span style="font-size:28px">${cat.icon}</span>
             <span style="font-size:18px;font-weight:800;color:#fff">${cat.name}</span>
           </div>
-          <button id="cdClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">✏</button>
+          <button id="cdClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">✕</button>
         </div>
         <div style="padding:0 20px;">
           ${widgetHtml}
@@ -2943,12 +3202,13 @@ function openCategoryDetail(name) {
       rerender();
     });
     document.getElementById('cdWaterCustom')?.addEventListener('click', () => {
-      const ml = parseInt(prompt('Adicionar quantos ml?')||'0');
-      if (ml > 0) {
-        const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
-        if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); }
-      }
-      rerender();
+      showMlPicker(ml => {
+        if (ml > 0) {
+          const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
+          if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); }
+          rerender();
+        }
+      });
     });
 
     // meal kcal inputs (food type)
@@ -3066,7 +3326,7 @@ function initSos() {
       const action = b.dataset.action;
       document.getElementById('noEnergyTask60').style.display = action === 'task60' ? '' : 'none';
       if (action !== 'task60') {
-        const msgs = { water: '✏ Ótimo. Um copo d\'água já é cuidado.', window: '✏ Ar fresco. Isso importa.', rest: '✏ Descanso sem culpa é produtivo.' };
+        const msgs = { water: '✓ Ótimo. Um copo d\'água já é cuidado.', window: '✓ Ar fresco. Isso importa.', rest: '✓ Descanso sem culpa é produtivo.' };
         showToast(msgs[action] || '', 'success');
         setTimeout(() => { document.getElementById('sosNoEnergyOverlay').style.display = 'none'; }, 1800);
       }
@@ -3085,7 +3345,7 @@ function initSos() {
       count.textContent = sec;
       if (sec <= 0) {
         clearInterval(_task60Interval);
-        count.textContent = '✏';
+        count.textContent = '✓';
         setTimeout(() => {
           document.getElementById('sosNoEnergyOverlay').style.display = 'none';
           showToast('60 segundos completos. Você fez!', 'success');
@@ -3138,7 +3398,7 @@ function initSos() {
         <div class="scp-handle"></div>
         <div class="scp-header">
           <div class="scp-title" id="scpTitle"></div>
-          <button class="scp-close" id="scpClose">✏</button>
+          <button class="scp-close" id="scpClose">✕</button>
         </div>
         <div class="scp-body" id="scpBody"></div>
       </div>`;
@@ -3259,7 +3519,7 @@ function initSos() {
           if (phaseIdx === 0) {
             cycles++;
             cyclesEl.innerHTML = '■'.repeat(cycles) + '<span style="color:rgba(255,255,255,.2)">■'.repeat(Math.max(0, 4-cycles)) + '</span>';
-            if (cycles >= 4) { stopBreath(); instrEl.textContent = '✏ Exercício completo. Como você está?'; return; }
+            if (cycles >= 4) { stopBreath(); instrEl.textContent = '✓ Exercício completo. Como você está?'; return; }
           }
           setTimeout(nextPhase, 300);
         }
@@ -3292,7 +3552,7 @@ function initSos() {
     if (_groundStepIdx >= GROUND_STEPS.length) {
       document.getElementById('groundStep').innerHTML = `
         <div class="ground-complete">
-          <div style="font-size:48px">✏</div>
+          <div style="font-size:48px">✓</div>
           <div style="font-size:18px;font-weight:700;color:#4ade80;margin:8px 0">Você voltou para o presente</div>
           <div style="font-size:14px;color:rgba(255,255,255,.7)">A ancoragem funcionou. Respira. Você está bem.</div>
         </div>`;

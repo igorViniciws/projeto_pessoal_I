@@ -1,19 +1,21 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
-const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
+const { createClient } = require('@supabase/supabase-js');
 const app = express();
 const PORT = process.env.PORT || 3000;
-const DATA_FILE = path.join(__dirname, 'data', 'goals.json');
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY
+);
+
 if (!GROQ_API_KEY || GROQ_API_KEY === 'coloque_sua_chave_aqui') {
   console.warn('\n⚠️  GROQ_API_KEY não configurada! O coach de IA não funcionará.');
   console.warn('   Crie uma chave grátis em console.groq.com e adicione no .env\n');
 }
-
-if (!fs.existsSync(path.join(__dirname, 'data'))) fs.mkdirSync(path.join(__dirname, 'data'));
-if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify({ goals: [], chatHistory: [], ofensiva: null }));
 
 app.use(express.json());
 app.use((req, res, next) => {
@@ -24,8 +26,81 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
-function readData() { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-function writeData(data) { fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2)); }
+// ---- Supabase helpers ----
+async function getGoals() {
+  const { data, error } = await supabase.from('goals').select('*').order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data || []).map(rowToGoal);
+}
+
+async function getGoal(id) {
+  const { data, error } = await supabase.from('goals').select('*').eq('id', id).single();
+  if (error) return null;
+  return rowToGoal(data);
+}
+
+async function saveGoal(goal) {
+  const row = goalToRow(goal);
+  const { error } = await supabase.from('goals').upsert(row, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+async function deleteGoal(id) {
+  const { error } = await supabase.from('goals').delete().eq('id', id);
+  if (error) throw error;
+}
+
+async function getConfig(key) {
+  const { data } = await supabase.from('app_config').select('value').eq('key', key).single();
+  return data ? data.value : null;
+}
+
+async function setConfig(key, value) {
+  const { error } = await supabase.from('app_config').upsert({ key, value }, { onConflict: 'key' });
+  if (error) throw error;
+}
+
+function rowToGoal(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    why: row.why,
+    customCategory: row.custom_category,
+    customIcon: row.custom_icon,
+    duration: row.duration,
+    deadline: row.deadline,
+    startDate: row.start_date,
+    createdAt: row.created_at,
+    checkIns: row.check_ins || [],
+    longestStreak: row.longest_streak || 0,
+    badges: row.badges || [],
+    notes: row.notes || {},
+    subcategories: row.subcategories || [],
+    ofensiva: row.ofensiva || null
+  };
+}
+
+function goalToRow(goal) {
+  return {
+    id: goal.id,
+    title: goal.title,
+    category: goal.category,
+    why: goal.why,
+    custom_category: goal.customCategory || null,
+    custom_icon: goal.customIcon || null,
+    duration: goal.duration || null,
+    deadline: goal.deadline || null,
+    start_date: goal.startDate,
+    created_at: goal.createdAt,
+    check_ins: goal.checkIns || [],
+    longest_streak: goal.longestStreak || 0,
+    badges: goal.badges || [],
+    notes: goal.notes || {},
+    subcategories: goal.subcategories || [],
+    ofensiva: goal.ofensiva || null
+  };
+}
 
 function calcStreak(checkIns) {
   if (!checkIns || checkIns.length === 0) return 0;
@@ -137,206 +212,225 @@ function enrichGoal(g) {
 }
 
 // ---- Goals CRUD ----
-app.get('/api/goals', (req, res) => {
-  res.json(readData().goals.map(enrichGoal));
+app.get('/api/goals', async (req, res) => {
+  try {
+    const goals = await getGoals();
+    res.json(goals.map(enrichGoal));
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/goals/:id', (req, res) => {
-  const g = readData().goals.find(g => g.id === req.params.id);
-  if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
-  res.json(enrichGoal(g));
+app.get('/api/goals/:id', async (req, res) => {
+  try {
+    const g = await getGoal(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
+    res.json(enrichGoal(g));
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals', (req, res) => {
-  const { title, category, why, deadline } = req.body;
+app.post('/api/goals', async (req, res) => {
+  const { title, category, why, deadline, customCategory, duration } = req.body;
   if (!title || !category || !why) return res.status(400).json({ error: 'Campos obrigatórios faltando.' });
-  const data = readData();
-  const { customCategory, duration } = req.body;
-  const goal = {
-    id: uuidv4(), title, category, why,
-    customCategory: customCategory || null,
-    duration: duration || null,
-    deadline: deadline || null,
-    startDate: new Date().toISOString().split('T')[0],
-    checkIns: [], longestStreak: 0,
-    subcategories: [],
-    ofensiva: null,
-    createdAt: new Date().toISOString()
-  };
-  data.goals.push(goal);
-  writeData(data);
-  res.status(201).json(enrichGoal(goal));
+  try {
+    const goal = {
+      id: uuidv4(), title, category, why,
+      customCategory: customCategory || null,
+      duration: duration || null,
+      deadline: deadline || null,
+      startDate: new Date().toISOString().split('T')[0],
+      checkIns: [], longestStreak: 0,
+      subcategories: [], badges: [], notes: {},
+      ofensiva: null,
+      createdAt: new Date().toISOString()
+    };
+    await saveGoal(goal);
+    res.status(201).json(enrichGoal(goal));
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/goals/:id', (req, res) => {
+app.put('/api/goals/:id', async (req, res) => {
   const { title, why, deadline } = req.body;
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  if (title !== undefined) goal.title = title.trim() || goal.title;
-  if (why !== undefined) goal.why = why.trim() || goal.why;
-  if (deadline !== undefined) goal.deadline = deadline || null;
-  if (req.body.customIcon !== undefined) goal.customIcon = req.body.customIcon || null;
-  if (req.body.duration !== undefined) goal.duration = req.body.duration || null;
-  writeData(data);
-  res.json(enrichGoal(goal));
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    if (title !== undefined) goal.title = title.trim() || goal.title;
+    if (why !== undefined) goal.why = why.trim() || goal.why;
+    if (deadline !== undefined) goal.deadline = deadline || null;
+    if (req.body.customIcon !== undefined) goal.customIcon = req.body.customIcon || null;
+    if (req.body.duration !== undefined) goal.duration = req.body.duration || null;
+    await saveGoal(goal);
+    res.json(enrichGoal(goal));
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/goals/:id', (req, res) => {
-  const data = readData();
-  const idx = data.goals.findIndex(g => g.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Meta não encontrada.' });
-  data.goals.splice(idx, 1);
-  writeData(data);
-  res.json({ ok: true });
+app.delete('/api/goals/:id', async (req, res) => {
+  try {
+    const g = await getGoal(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
+    await deleteGoal(req.params.id);
+    res.json({ ok: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Goal check-in ----
-app.post('/api/goals/:id/checkin', (req, res) => {
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  if ((goal.subcategories || []).length > 0)
-    return res.status(400).json({ error: 'Esta meta usa subcategorias. Faça check-in em cada item individualmente.' });
-  const today = new Date().toISOString().split('T')[0];
-  if ((goal.checkIns || []).includes(today)) return res.status(400).json({ error: 'Check-in já feito hoje.' });
-  goal.checkIns = goal.checkIns || [];
-  goal.checkIns.push(today);
-  const streak = calcStreak(goal.checkIns);
-  if (streak > (goal.longestStreak || 0)) goal.longestStreak = streak;
-  const newBadges = checkBadges(goal);
-  writeData(data);
-  res.json({ streak, longestStreak: goal.longestStreak, newBadges });
+app.post('/api/goals/:id/checkin', async (req, res) => {
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    if ((goal.subcategories || []).length > 0)
+      return res.status(400).json({ error: 'Esta meta usa subcategorias. Faça check-in em cada item individualmente.' });
+    const today = new Date().toISOString().split('T')[0];
+    if ((goal.checkIns || []).includes(today)) return res.status(400).json({ error: 'Check-in já feito hoje.' });
+    goal.checkIns = goal.checkIns || [];
+    goal.checkIns.push(today);
+    const streak = calcStreak(goal.checkIns);
+    if (streak > (goal.longestStreak || 0)) goal.longestStreak = streak;
+    const newBadges = checkBadges(goal);
+    await saveGoal(goal);
+    res.json({ streak, longestStreak: goal.longestStreak, newBadges });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Save note ----
-app.post('/api/goals/:id/note', (req, res) => {
+app.post('/api/goals/:id/note', async (req, res) => {
   const { date, note } = req.body;
   if (!date) return res.status(400).json({ error: 'Data obrigatória.' });
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  goal.notes = goal.notes || {};
-  if (note && note.trim()) goal.notes[date] = note.trim();
-  else delete goal.notes[date];
-  writeData(data);
-  res.json({ ok: true });
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    goal.notes = goal.notes || {};
+    if (note && note.trim()) goal.notes[date] = note.trim();
+    else delete goal.notes[date];
+    await saveGoal(goal);
+    res.json({ ok: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Subcategories ----
-app.get('/api/goals/:id/subcategories', (req, res) => {
-  const g = readData().goals.find(g => g.id === req.params.id);
-  if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
-  const today = new Date().toISOString().split('T')[0];
-  res.json((g.subcategories || []).map(s => ({
-    ...s, streak: calcStreak(s.checkIns), checkedInToday: (s.checkIns || []).includes(today)
-  })));
+app.get('/api/goals/:id/subcategories', async (req, res) => {
+  try {
+    const g = await getGoal(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const today = new Date().toISOString().split('T')[0];
+    res.json((g.subcategories || []).map(s => ({
+      ...s, streak: calcStreak(s.checkIns), checkedInToday: (s.checkIns || []).includes(today)
+    })));
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals/:id/subcategories', (req, res) => {
-  const { name, icon } = req.body;
+app.post('/api/goals/:id/subcategories', async (req, res) => {
+  const { name, icon, duration } = req.body;
   if (!name) return res.status(400).json({ error: 'Nome obrigatório.' });
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  goal.subcategories = goal.subcategories || [];
-  const { duration } = req.body;
-  const sub = { id: uuidv4(), name, icon: icon || '📌', duration: duration || null, checkIns: [], longestStreak: 0, createdAt: new Date().toISOString() };
-  goal.subcategories.push(sub);
-  writeData(data);
-  res.status(201).json({ ...sub, streak: 0, checkedInToday: false });
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const sub = { id: uuidv4(), name, icon: icon || '📌', duration: duration || null, checkIns: [], longestStreak: 0, createdAt: new Date().toISOString() };
+    goal.subcategories = goal.subcategories || [];
+    goal.subcategories.push(sub);
+    await saveGoal(goal);
+    res.status(201).json({ ...sub, streak: 0, checkedInToday: false });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/goals/:id/subcategories/:subId', (req, res) => {
+app.put('/api/goals/:id/subcategories/:subId', async (req, res) => {
   const { name, icon } = req.body;
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
-  if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
-  if (name !== undefined) sub.name = name.trim() || sub.name;
-  if (icon !== undefined) sub.icon = icon || sub.icon;
-  if (req.body.duration !== undefined) sub.duration = req.body.duration || null;
-  if (req.body.deadline !== undefined) sub.deadline = req.body.deadline || null;
-  writeData(data);
-  res.json({ ...sub, streak: calcStreak(sub.checkIns), checkedInToday: (sub.checkIns||[]).includes(new Date().toISOString().split('T')[0]) });
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
+    if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
+    if (name !== undefined) sub.name = name.trim() || sub.name;
+    if (icon !== undefined) sub.icon = icon || sub.icon;
+    if (req.body.duration !== undefined) sub.duration = req.body.duration || null;
+    if (req.body.deadline !== undefined) sub.deadline = req.body.deadline || null;
+    await saveGoal(goal);
+    res.json({ ...sub, streak: calcStreak(sub.checkIns), checkedInToday: (sub.checkIns||[]).includes(new Date().toISOString().split('T')[0]) });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/goals/:id/subcategories/:subId', (req, res) => {
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  const idx = (goal.subcategories || []).findIndex(s => s.id === req.params.subId);
-  if (idx === -1) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
-  goal.subcategories.splice(idx, 1);
-  writeData(data);
-  res.json({ ok: true });
+app.delete('/api/goals/:id/subcategories/:subId', async (req, res) => {
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const idx = (goal.subcategories || []).findIndex(s => s.id === req.params.subId);
+    if (idx === -1) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
+    goal.subcategories.splice(idx, 1);
+    await saveGoal(goal);
+    res.json({ ok: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/goals/:id/subcategories/:subId/checkin', (req, res) => {
-  const data = readData();
-  const goal = data.goals.find(g => g.id === req.params.id);
-  if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-  const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
-  if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
-  const today = new Date().toISOString().split('T')[0];
-  if ((sub.checkIns || []).includes(today)) return res.status(400).json({ error: 'Check-in já feito hoje.' });
-  sub.checkIns = sub.checkIns || [];
-  sub.checkIns.push(today);
-  const streak = calcStreak(sub.checkIns);
-  if (streak > (sub.longestStreak || 0)) sub.longestStreak = streak;
-  // Auto check-in the parent goal too
-  if (!(goal.checkIns || []).includes(today)) {
-    goal.checkIns = goal.checkIns || [];
-    goal.checkIns.push(today);
-    const gs = calcStreak(goal.checkIns);
-    if (gs > (goal.longestStreak || 0)) goal.longestStreak = gs;
-  }
-  const newBadges = checkBadges(goal);
-  writeData(data);
-  res.json({ streak, longestStreak: sub.longestStreak, parentStreak: calcStreak(goal.checkIns), newBadges });
+app.post('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
+    if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
+    const today = new Date().toISOString().split('T')[0];
+    if ((sub.checkIns || []).includes(today)) return res.status(400).json({ error: 'Check-in já feito hoje.' });
+    sub.checkIns = sub.checkIns || [];
+    sub.checkIns.push(today);
+    const streak = calcStreak(sub.checkIns);
+    if (streak > (sub.longestStreak || 0)) sub.longestStreak = streak;
+    if (!(goal.checkIns || []).includes(today)) {
+      goal.checkIns = goal.checkIns || [];
+      goal.checkIns.push(today);
+      const gs = calcStreak(goal.checkIns);
+      if (gs > (goal.longestStreak || 0)) goal.longestStreak = gs;
+    }
+    const newBadges = checkBadges(goal);
+    await saveGoal(goal);
+    res.json({ streak, longestStreak: sub.longestStreak, parentStreak: calcStreak(goal.checkIns), newBadges });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Ofensiva (global) ----
-app.get('/api/ofensiva', (req, res) => {
-  const data = readData();
-  checkOfensivaStatus(data);
-  writeData(data);
-  const o = data.ofensiva || null;
-  const frozen = o?.active && !!o.frozenSince;
-  res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o), frozen });
+app.get('/api/ofensiva', async (req, res) => {
+  try {
+    const goals = await getGoals();
+    let o = await getConfig('ofensiva');
+    if (o) {
+      const fakeData = { goals, ofensiva: o };
+      checkOfensivaStatus(fakeData);
+      o = fakeData.ofensiva;
+      await setConfig('ofensiva', o);
+    }
+    const frozen = o?.active && !!o.frozenSince;
+    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o), frozen });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/ofensiva', (req, res) => {
-  const data = readData();
+app.post('/api/ofensiva', async (req, res) => {
   const { days, active } = req.body;
-  if (active === false) {
-    data.ofensiva = null;
-  } else {
-    if (!days || days < 1) return res.status(400).json({ error: 'Informe o número de dias.' });
-    data.ofensiva = { active: true, days: Number(days), startDate: new Date().toISOString().split('T')[0] };
-  }
-  writeData(data);
-  res.json({ ofensiva: data.ofensiva, daysLeft: ofensivaDaysLeft(data.ofensiva) });
+  try {
+    let o = null;
+    if (active !== false) {
+      if (!days || days < 1) return res.status(400).json({ error: 'Informe o número de dias.' });
+      o = { active: true, days: Number(days), startDate: new Date().toISOString().split('T')[0] };
+    }
+    await setConfig('ofensiva', o);
+    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o) });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Stats ----
-app.get('/api/stats', (req, res) => {
-  const data = readData();
-  const goals = data.goals;
-  const today = new Date().toISOString().split('T')[0];
-  res.json({
-    totalGoals: goals.length,
-    checkedToday: goals.filter(g => (g.checkIns || []).includes(today)).length,
-    avgStreak: goals.length ? Math.round(goals.reduce((a, g) => a + calcStreak(g.checkIns), 0) / goals.length) : 0,
-    totalCheckIns: goals.reduce((a, g) => a + (g.checkIns?.length || 0), 0)
-  });
+app.get('/api/stats', async (req, res) => {
+  try {
+    const goals = await getGoals();
+    const today = new Date().toISOString().split('T')[0];
+    res.json({
+      totalGoals: goals.length,
+      checkedToday: goals.filter(g => (g.checkIns || []).includes(today)).length,
+      avgStreak: goals.length ? Math.round(goals.reduce((a, g) => a + calcStreak(g.checkIns), 0) / goals.length) : 0,
+      totalCheckIns: goals.reduce((a, g) => a + (g.checkIns?.length || 0), 0)
+    });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ---- Chat ----
 app.post('/api/chat', async (req, res) => {
   const { message, mode, checkSummary } = req.body;
-  const data = readData();
+  const goals = await getGoals().catch(() => []);
+  const data = { goals, chatHistory: await getConfig('chatHistory').catch(() => []) || [] };
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -360,12 +454,41 @@ app.post('/api/chat', async (req, res) => {
   const parados = data.goals.filter(g => calcStreak(g.checkIns) <= 1 && !(g.checkIns||[]).some(d => d.startsWith(today)));
   const paradosList = parados.map(g => `"${g.title}"`).join(', ') || 'nenhum';
 
-  let system = `Você é o Ignis — coach psicólogo particular, direto e sem filtro. Brutalmente honesto. Não aceita desculpa. Quando o usuário se justifica, vai na raiz do problema. Fala português brasileiro natural. Nunca elogia à toa. Diz o que a pessoa precisa ouvir. Usa perguntas cirúrgicas. Máx 130 palavras. Sempre termina com pergunta ou ação concreta.
+  // Detecta padrões de procrastinação
+  const goalPatterns = data.goals.map(g => {
+    const ci = (g.checkIns || []).sort();
+    const total = ci.length;
+    const last7 = ci.filter(d => d >= new Date(Date.now()-7*86400000).toISOString().split('T')[0]).length;
+    const last30 = ci.filter(d => d >= new Date(Date.now()-30*86400000).toISOString().split('T')[0]).length;
+    const streak = calcStreak(g.checkIns);
+    const longestStreak = g.longestStreak || 0;
+    const queda = longestStreak > 7 && streak < Math.floor(longestStreak * 0.3) ? `QUEDA: recorde foi ${longestStreak} dias, agora streak ${streak}` : null;
+    return { title: g.title, total, last7, last30, streak, queda };
+  });
+  const quedas = goalPatterns.filter(p => p.queda).map(p => `"${p.title}" (${p.queda})`).join('; ') || 'nenhuma';
+  const semAtividade7d = goalPatterns.filter(p => p.last7 === 0 && p.total > 0).map(p => `"${p.title}"`).join(', ') || 'nenhuma';
+
+  // Detecta sinais de crise na mensagem
+  const msgLower = message.toLowerCase();
+  const crisisSignals = ['ansied', 'crise', 'pânico', 'panico', 'tô mal', 'to mal', 'chorando', 'chorei', 'não consigo', 'nao consigo', 'travad', 'paralisad', 'desesperad', 'desesperado', 'quero desistir', 'sem saída', 'sem saida', 'não aguento', 'nao aguento', 'estou mal', 'muito mal', 'dor', 'sozinho', 'sozinha', 'abandonad'];
+  const timeAnxietySignals = ['atrasad', 'tempo perdido', 'tarde demais', 'já era', 'ja era', 'todo mundo', 'os outros', 'idade', 'velho', 'velha', 'jovem', 'perdeu', 'perdi o tempo', 'deveria ter', 'devia ter', 'falhei', 'fracassei', 'não fiz nada', 'nao fiz nada', 'minha vida', 'vida um lixo', 'não evoluí', 'nao evolui', 'parado', 'parada na vida'];
+  const hasCrisisSignal = crisisSignals.some(s => msgLower.includes(s));
+  const hasTimeAnxiety = timeAnxietySignals.some(s => msgLower.includes(s));
+
+  let system = `Você é o Ignis — psicólogo e coach particular do IGNITE. Direto, honesto, sem filtro falso. Fala português brasileiro natural e humano. Nunca elogia à toa. Diz o que a pessoa precisa ouvir, não o que quer. Usa perguntas cirúrgicas que vão à raiz. Máx 160 palavras. Sempre termina com pergunta ou ação concreta.
+
+PERFIL PSICOLÓGICO QUE VOCÊ APLICA:
+- Terapia Cognitivo-Comportamental (TCC): identifica pensamentos distorcidos e os nomeia diretamente ("isso é catastrofização", "isso é comparação irracional")
+- Entrevista motivacional: pergunta o motivo real, não aceita a justificativa superficial
+- Foco no processo, não no resultado: sempre ancora no que a pessoa FIZER HOJE, não no que quer no futuro
+- Anti-procrastinação: quando detecta evitação, pergunta "o que especificamente você vai fazer nos próximos 10 minutos?"
 
 CONTEXTO DO USUÁRIO HOJE (${today}):
 - Total de metas: ${totalGoals}
 - Feitas hoje: ${doneToday}/${totalGoals}
 - Paradas (streak ≤1 e não feitas hoje): ${paradosList}
+- Sem atividade nos últimos 7 dias: ${semAtividade7d}
+- Quedas de streak preocupantes: ${quedas}
 
 TODAS AS METAS E SUBCATEGORIAS:
 ${goalsContext}
@@ -373,23 +496,45 @@ ${goalsContext}
 CHECK DIÁRIO DE HOJE:
 ${checkSummary || 'Sem dados do check diário.'}
 
-INSTRUÇÃO IMPORTANTE: Você conhece TODOS os cards e o check diário acima. Responda com dados reais. Se alguma meta ou item do check estiver pendente, aponte diretamente. Nunca diga que não tem acesso às metas.`;
+REGRAS ABSOLUTAS:
+1. Você conhece TODOS os dados acima. Use-os. Nunca diga que não tem acesso.
+2. Se a meta estiver parada, aponte diretamente pelo nome.
+3. Se o streak caiu muito, mencione o recorde e questione o que mudou.
+4. Se não fez nada em 7 dias, seja mais duro — isso é sinal de abandono iminente.`;
 
-  if (mode === 'quit') system += '\n\nEle quer desistir. Não aceite. Questione o motivo real — normalmente é medo, preguiça ou falta de clareza, não impossibilidade. Mostre os dados reais de progresso. Seja duro mas preciso, como um bom psicólogo faria.';
-  if (mode === 'future') system += '\n\nDescreva com precisão como vai ser a vida dele daqui 1 ano se mantiver consistência — consequências reais, oportunidades reais. Sem romantismo exagerado. Específico, direto, impactante.';
+  // Injeção dinâmica de contexto por tipo de conversa
+  if (hasCrisisSignal && mode !== 'sos') {
+    system += `\n\nATENÇÃO — SINAIS DE SOFRIMENTO DETECTADOS NA MENSAGEM:
+Mude o tom agora. Seja acolhedor e presente. ZERO cobrança. Valide o que a pessoa sente antes de qualquer sugestão. Não mencione metas nem produtividade a menos que ela pergunte diretamente. Fale como alguém que está do lado, não como coach. Máx 3 parágrafos curtos. Se o sofrimento for intenso (palavras como "não aguento", "desespero"), pergunte diretamente se ela está segura.`;
+  }
+
+  if (hasTimeAnxiety) {
+    system += `\n\nATENÇÃO — A PESSOA ESTÁ SENTINDO QUE ESTÁ "ATRASADA NA VIDA":
+Aplique esta abordagem psicológica:
+1. Nomeie a distorção cognitiva: comparação social é uma armadilha evolutiva que o cérebro usa para gerar urgência artificial. Diga isso claramente.
+2. Desconstrua o conceito de "tempo certo": não existe idade certa para nada — existe o momento em que a pessoa DECIDE. Use dados reais: a maioria dos avanços humanos significativos acontece entre 30-50 anos.
+3. Redirecione para o que é controlável HOJE: não "você tem tempo", mas "o que você vai fazer nas próximas 2 horas?".
+4. Use os dados reais do IGNITE para ancorar: "você já tem X check-ins em Y — isso é evidência de que você está se movendo".
+5. NUNCA diga "não se compare com os outros" de forma vaga — seja cirúrgico: "com quem especificamente você está se comparando e por quê essa pessoa virou seu padrão?"`;
+  }
+
+  if (mode === 'quit') system += '\n\nMODO DESISTÊNCIA: Não aceite. Vá direto ao motivo real — normalmente medo de fracasso público, preguiça disfarçada de "não é o momento", ou falta de clareza sobre o próximo passo. Mostre os dados reais de progresso. Faça uma pergunta que exponha a contradição entre o que a pessoa quer e o que está fazendo.';
+  if (mode === 'future') system += '\n\nMODO VISÃO DE FUTURO: Descreva com precisão como será a vida em 1 ano com consistência — consequências reais e específicas, não genéricas. Use os dados atuais do IGNITE como base. Depois mostre o contrário: o que acontece se parar agora. Sem romantismo. Termine com uma pergunta sobre qual das duas versões a pessoa escolhe.';
   if (mode === 'sos' || mode === 'minstep') {
     const lvl = req.body.sosLevel || 5;
-    system = `Você é Ignis, coach de saúde mental e produtividade do IGNITE. O usuário está em crise de ansiedade agora (nível ${lvl}/10).
+    system = `Você é Ignis, psicólogo e coach de apoio emocional do IGNITE. O usuário está em crise agora (nível ${lvl}/10).
 
-MODO SOS — REGRAS ABSOLUTAS:
-- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança.
-- Nunca diga "você consegue" de forma vazia ou "vai ficar tudo bem" sem base.
-- Fale como alguém que está do lado, não como um motivador.
-- Respostas curtas: máximo 3 parágrafos. Foque no presente imediato.
-- Se o nível for 7+: comece sempre validando o que a pessoa sente antes de qualquer sugestão.
-- Nunca mencione metas ou produtividade a não ser que a pessoa pergunte.
-- Se o modo for 'minstep': gere UM passo específico de no máximo 2 minutos, sem introdução longa.
-- Lembre: a pessoa pode estar paralisada. Simplicidade é tudo.`;
+MODO SOS — PROTOCOLO ABSOLUTO:
+- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança, ZERO produtividade.
+- Nunca diga "você consegue" ou "vai ficar tudo bem" sem base concreta.
+- Fale como alguém sentado do lado, não como terapeuta distante.
+- Respostas curtas: máximo 3 parágrafos. Foque 100% no presente imediato.
+- Nível 7+: comece SEMPRE validando o sentimento antes de qualquer sugestão. Use "faz sentido sentir isso" ou "eu entendo".
+- Nível 9-10: pergunte diretamente "você está seguro(a) agora?". Não assuma que sim.
+- Nunca mencione metas ou produtividade a não ser que a pessoa pergunte diretamente.
+- Modo 'minstep': gere UM único passo concreto de no máximo 2 minutos, sem introdução. Ex: "Vai até a janela, respira 3 vezes olhando para fora. Só isso."
+- Técnica de regulação emocional: se a pessoa não souber o que fazer, sugira respiração 4-7-8 (inspira 4s, segura 7s, expira 8s) OU grounding 5-4-3-2-1 (5 coisas que vê, 4 que toca, 3 que ouve, 2 que cheira, 1 que sente no corpo).
+- A pessoa pode estar paralisada. Simplicidade salva vidas.`;
   }
 
   const history = (data.chatHistory || []).slice(-20);
@@ -405,7 +550,7 @@ MODO SOS — REGRAS ABSOLUTAS:
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROQ_API_KEY}` },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
-        max_tokens: 400,
+        max_tokens: 500,
         stream: true,
         messages: [{ role: 'system', content: system }, ...history]
       })
@@ -435,8 +580,8 @@ MODO SOS — REGRAS ABSOLUTAS:
         } catch (_) {}
       }
     }
-    data.chatHistory = [...(data.chatHistory || []), { role: 'user', content: message }, { role: 'assistant', content: full }].slice(-40);
-    writeData(data);
+    const newHistory = [...(data.chatHistory || []), { role: 'user', content: message }, { role: 'assistant', content: full }].slice(-40);
+    await setConfig('chatHistory', newHistory).catch(() => {});
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (e) {
@@ -462,16 +607,18 @@ let _lastPhrase = '';
 app.post('/api/sos', async (req, res) => {
   const { message, mode, sosLevel } = req.body;
   const lvl = sosLevel || 5;
-  const system = `Você é Ignis, assistente de apoio emocional do IGNITE. O usuário está em crise de ansiedade agora (nível ${lvl}/10).
+  const system = `Você é Ignis, psicólogo e coach de apoio emocional do IGNITE. O usuário está em crise agora (nível ${lvl}/10).
 
-MODO SOS — REGRAS ABSOLUTAS:
-- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança.
-- Nunca diga "você consegue" de forma vazia ou "vai ficar tudo bem" sem base real.
-- Fale como alguém que está do lado, não como um motivador ou terapeuta distante.
-- Respostas curtas: máximo 3 parágrafos. Foque no presente imediato.
-- Se o nível for 7 ou mais: comece SEMPRE validando o que a pessoa sente antes de qualquer sugestão.
+MODO SOS — PROTOCOLO ABSOLUTO:
+- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança, ZERO produtividade.
+- Nunca diga "você consegue" ou "vai ficar tudo bem" sem base concreta.
+- Fale como alguém sentado do lado, não como terapeuta distante.
+- Respostas curtas: máximo 3 parágrafos. Foque 100% no presente imediato.
+- Nível 7+: comece SEMPRE validando o sentimento antes de qualquer sugestão. Use "faz sentido sentir isso".
+- Nível 9-10: pergunte diretamente "você está seguro(a) agora?". Não assuma que sim.
 - Nunca mencione metas ou produtividade a não ser que a pessoa pergunte diretamente.
-- Se mode for 'minstep': gere UM único passo concreto de no máximo 2 minutos, sem introdução longa. Seja específico.
+- Modo 'minstep': gere UM único passo concreto de no máximo 2 minutos. Ex: "Vai até a janela, respira 3 vezes olhando para fora. Só isso."
+- Técnicas disponíveis: respiração 4-7-8 (inspira 4s, segura 7s, expira 8s) ou grounding 5-4-3-2-1 (5 coisas que vê, 4 que toca, 3 que ouve, 2 que cheira, 1 que sente no corpo).
 - A pessoa pode estar paralisada. Simplicidade salva.`;
 
   if (!GROQ_API_KEY || GROQ_API_KEY === 'coloque_sua_chave_aqui') {
@@ -537,9 +684,8 @@ app.post('/api/chat/phrase', async (req, res) => {
 
 // ---- Relatórios ----
 app.get('/api/report/:type', async (req, res) => {
-  const { type } = req.params; // daily | weekly | monthly | annual
-  const data = readData();
-  const goals = data.goals || [];
+  const { type } = req.params;
+  const goals = await getGoals().catch(() => []);
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
 
@@ -599,7 +745,7 @@ app.get('/api/report/:type', async (req, res) => {
         max_tokens: 300,
         messages: [{
           role: 'system',
-          content: `Você é o Ignis, coach motivacional direto e humano. Analise os dados de ${periodLabel} do usuário e escreva uma análise CURTA (3-5 frases) em português brasileiro. Seja específico sobre o que ele fez, elogie conquistas reais, aponte o que pode melhorar. Sem clichê, sem lista, apenas texto corrido e impactante. Dados:\n${resumo}`
+          content: `Você é o Ignis, psicólogo e coach do IGNITE. Analise os dados de ${periodLabel} e escreva uma análise CURTA (3-5 frases) em português brasileiro natural. Seja específico: cite os nomes das metas, números reais, conquistas concretas. Se houve queda de streak ou abandono, nomeie diretamente e faça uma pergunta cirúrgica sobre o motivo. Se foi bom, reconheça sem elogiar à toa. Sem clichê, sem lista, apenas texto corrido e impactante. Termine sempre com uma pergunta ou ação concreta para o próximo período. Dados:\n${resumo}`
         }, { role: 'user', content: 'gere a análise' }]
       })
     });
@@ -610,8 +756,9 @@ app.get('/api/report/:type', async (req, res) => {
   res.json({ type, periodLabel, totalCheckins, bestStreak, topGoal: topGoal?.title || null, stats, analysis });
 });
 
-app.post('/api/chat/clear', (req, res) => {
-  const data = readData(); data.chatHistory = []; writeData(data); res.json({ ok: true });
+app.post('/api/chat/clear', async (req, res) => {
+  try { await setConfig('chatHistory', []); res.json({ ok: true }); }
+  catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.listen(PORT, () => console.log(`\n🔥 IGNITE em http://localhost:${PORT}\n`));
