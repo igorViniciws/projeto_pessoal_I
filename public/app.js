@@ -2017,18 +2017,28 @@ document.getElementById('modalOverlay').addEventListener('click', e => { if (e.t
 // ---- Chat ----
 function openChat() {
   isChatOpen = true;
-  document.getElementById('chatPanel').classList.add('open');
+  const panel = document.getElementById('chatPanel');
+  const nav = document.querySelector('.bottom-nav');
+  panel.classList.add('open');
   document.getElementById('chatOverlay').classList.add('active');
-  document.getElementById('fabChat').style.display='none';
-  document.body.classList.add('chat-open');
+  document.getElementById('fabChat').style.display = 'none';
+  if (window.innerWidth < 768) {
+    nav.style.display = 'none';
+    panel.style.bottom = '0';
+    panel.style.zIndex = '400';
+  }
   Mascot.excited();
 }
 function closeChat() {
   isChatOpen = false;
-  document.getElementById('chatPanel').classList.remove('open');
+  const panel = document.getElementById('chatPanel');
+  const nav = document.querySelector('.bottom-nav');
+  panel.classList.remove('open');
   document.getElementById('chatOverlay').classList.remove('active');
-  document.getElementById('fabChat').style.display='flex';
-  document.body.classList.remove('chat-open');
+  document.getElementById('fabChat').style.display = 'flex';
+  nav.style.display = '';
+  panel.style.bottom = '';
+  panel.style.zIndex = '';
 }
 document.getElementById('fabChat').addEventListener('click', openChat);
 document.getElementById('btnCloseChat').addEventListener('click', closeChat);

@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=97">
+  <link rel="stylesheet" href="style.css?v=98">
 </head>
 <body>
 
@@ -555,7 +555,7 @@
     <div class="chat-actions">
       <button class="btn-icon" id="btnFutureSelf" title="Visão do eu futuro">🔮</button>
       <button class="btn-icon" id="btnClearChat" title="Limpar">🗑️</button>
-      <button class="btn-icon" id="btnCloseChat">✕</button>
+      <button class="btn-icon" id="btnCloseChat" onclick="closeChat()" style="min-width:44px;min-height:44px;font-size:20px;">✕</button>
     </div>
   </div>
   <div class="chat-messages" id="chatMessages">
@@ -674,7 +674,7 @@
   </div>
 </div>
 
-<script src="app.js?v=91"></script>
+<script src="app.js?v=92"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
