@@ -1741,10 +1741,9 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
    Apenas dentro de @media — sem base fora deles.
    ============================================================ */
 
-/* --- Chat aberto no mobile: esconde bottom nav e expande painel --- */
+/* --- Chat aberto no mobile: painel cobre a bottom nav --- */
 @media (max-width: 767px) {
-  body:has(.chat-panel.open) .bottom-nav { display: none !important; }
-  body:has(.chat-panel.open) .chat-panel { bottom: 0 !important; }
+  .chat-panel.open { bottom: 0 !important; z-index: 400 !important; }
 }
 
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
