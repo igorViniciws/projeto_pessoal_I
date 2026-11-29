@@ -1741,6 +1741,12 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
    Apenas dentro de @media — sem base fora deles.
    ============================================================ */
 
+/* --- Chat aberto no mobile: esconde bottom nav e expande painel --- */
+@media (max-width: 767px) {
+  body.chat-open .bottom-nav { display: none !important; }
+  body.chat-open #chatPanel { bottom: 0 !important; }
+}
+
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
 @media (max-width: 399px) {
   .header { padding: 0 12px; }
@@ -1760,8 +1766,6 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .bnav-icon { width: 24px; height: 24px; }
   .check-header { flex-wrap: wrap; gap: 6px; }
   .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 62px; }
-  body.chat-open .bottom-nav { display: none !important; }
-  body.chat-open .chat-panel { bottom: 0 !important; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .grp-timer-display { font-size: 20px; }
@@ -1794,8 +1798,6 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .check-score { font-size: 20px; }
   .check-date { font-size: 13px; }
   .chat-panel { width: 100vw; right: 0; border-radius: 0; top: 0; bottom: 62px; }
-  body.chat-open .bottom-nav { display: none !important; }
-  body.chat-open .chat-panel { bottom: 0 !important; }
   .detail-charts { grid-template-columns: 1fr; }
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .sub-edit-modal { padding: 16px; }
