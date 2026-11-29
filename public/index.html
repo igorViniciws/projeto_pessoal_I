@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=84">
+  <link rel="stylesheet" href="style.css?v=85">
 </head>
 <body>
 
@@ -44,13 +44,7 @@
         <h2 class="auth-title">Criar conta</h2>
         <div class="auth-field"><input type="text" id="regName" placeholder="Seu nome" class="auth-input"></div>
         <div class="auth-field"><input type="email" id="regEmail" placeholder="E-mail" class="auth-input"></div>
-        <div class="auth-field">
-          <div class="datepicker-wrap">
-            <button type="button" class="datepicker-btn" id="regBirthDateBtn">Data de nascimento</button>
-            <button type="button" class="datepicker-clear" id="regBirthDateClear" style="display:none">✕</button>
-            <input type="hidden" id="regBirthDate">
-          </div>
-        </div>
+        <div class="auth-field"><input type="date" id="regBirthDate" class="auth-input auth-date-input"></div>
         <div class="auth-field auth-pass-wrap">
           <input type="password" id="regPass" placeholder="Senha (mín. 6 caracteres)" class="auth-input">
           <button type="button" class="auth-eye" data-target="regPass" title="Ver senha">👁</button>
@@ -398,11 +392,7 @@
     </div>
     <div class="perfil-field">
       <label>Data de nascimento</label>
-      <div class="datepicker-wrap">
-        <button type="button" class="datepicker-btn" id="perfilBirthBtn">Selecionar data</button>
-        <button type="button" class="datepicker-clear" id="perfilBirthClear" style="display:none">✕</button>
-        <input type="hidden" id="perfilBirthInput">
-      </div>
+      <input type="date" id="perfilBirthInput" class="perfil-input auth-date-input">
     </div>
     <div class="perfil-age" id="perfilAge"></div>
     <button class="perfil-save-btn" id="btnSavePerfil">Salvar alterações</button>
@@ -785,7 +775,7 @@
   </div>
 </div>
 
-<script src="auth.js?v=6"></script>
+<script src="auth.js?v=7"></script>
 <script src="app.js?v=88"></script>
 <script>
   if ('serviceWorker' in navigator) {

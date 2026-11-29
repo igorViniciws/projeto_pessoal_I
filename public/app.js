@@ -2323,10 +2323,6 @@ document.getElementById('calSaveBtn').addEventListener('click', e => { e.stopPro
 
 // Wire up buttons
 document.getElementById('goalDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
-document.getElementById('perfilBirthBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('perfilBirthInput','perfilBirthBtn','perfilBirthClear', null); });
-document.getElementById('perfilBirthClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('perfilBirthInput','perfilBirthBtn','perfilBirthClear', null); });
-document.getElementById('regBirthDateBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('regBirthDate','regBirthDateBtn','regBirthDateClear', null); });
-document.getElementById('regBirthDateClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('regBirthDate','regBirthDateBtn','regBirthDateClear', null); });
 
 document.getElementById('goalDeadlineClear').addEventListener('click', e => { e.stopPropagation(); clearCalDate('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
 async function saveSdDeadline(dl) {

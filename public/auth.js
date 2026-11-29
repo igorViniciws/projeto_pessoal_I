@@ -71,7 +71,11 @@ async function initAuth() {
     document.getElementById('btnLogin').textContent = 'Entrando...';
     const { error } = await _sb.auth.signInWithPassword({ email, password: pass });
     document.getElementById('btnLogin').textContent = 'Entrar';
-    if (error) err.textContent = error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message;
+    if (error) {
+      if (error.message === 'Invalid login credentials') err.textContent = 'E-mail ou senha incorretos.';
+      else if (error.message.includes('Email not confirmed')) err.textContent = 'Confirme seu e-mail antes de fazer login.';
+      else err.textContent = error.message;
+    }
   });
 
   document.getElementById('btnRegister').addEventListener('click', async () => {
@@ -157,12 +161,8 @@ async function loadPerfil() {
   document.getElementById('perfilEmail').textContent = email;
   document.getElementById('perfilNameInput').value = name;
 
-  const hiddenEl = document.getElementById('perfilBirthInput');
-  const btnEl    = document.getElementById('perfilBirthBtn');
-  const clrEl    = document.getElementById('perfilBirthClear');
-  if (hiddenEl) hiddenEl.value = birthDate;
-  if (btnEl) { btnEl.textContent = birthDate ? fmtDate(birthDate) : 'Selecionar data'; btnEl.classList.toggle('datepicker-btn-active', !!birthDate); }
-  if (clrEl) clrEl.style.display = birthDate ? 'inline-flex' : 'none';
+  const birthEl = document.getElementById('perfilBirthInput');
+  if (birthEl) birthEl.value = birthDate;
 
   const age = calcAge(birthDate);
   const ageEl = document.getElementById('perfilAge');
@@ -174,6 +174,17 @@ window.loadPerfil = loadPerfil;
 
 document.addEventListener('DOMContentLoaded', () => {
   initAuth();
+
+  // Atualiza idade ao mudar nascimento no perfil
+  const birthEl = document.getElementById('perfilBirthInput');
+  if (birthEl) {
+    birthEl.addEventListener('change', () => {
+      const age = calcAge(birthEl.value);
+      const ageEl = document.getElementById('perfilAge');
+      if (age !== null && age >= 0) { ageEl.textContent = `${age} anos`; ageEl.style.display = ''; }
+      else ageEl.style.display = 'none';
+    });
+  }
 
   // Olho para ver/esconder senha
   document.querySelectorAll('.auth-eye').forEach(btn => {
