@@ -1743,8 +1743,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 
 /* --- Chat aberto no mobile: esconde bottom nav e expande painel --- */
 @media (max-width: 767px) {
-  body.chat-open .bottom-nav { display: none !important; }
-  body.chat-open #chatPanel { bottom: 0 !important; }
+  body:has(.chat-panel.open) .bottom-nav { display: none !important; }
+  body:has(.chat-panel.open) .chat-panel { bottom: 0 !important; }
 }
 
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
