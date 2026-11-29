@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=79">
+  <link rel="stylesheet" href="style.css?v=80">
 </head>
 <body>
 
@@ -39,7 +39,9 @@
       <!-- Cadastro -->
       <div id="authRegister" style="display:none">
         <h2 class="auth-title">Criar conta</h2>
+        <div class="auth-field"><input type="text" id="regName" placeholder="Seu nome" class="auth-input"></div>
         <div class="auth-field"><input type="email" id="regEmail" placeholder="E-mail" class="auth-input"></div>
+        <div class="auth-field"><input type="date" id="regBirthDate" placeholder="Data de nascimento" class="auth-input auth-input-date"></div>
         <div class="auth-field"><input type="password" id="regPass" placeholder="Senha (mín. 6 caracteres)" class="auth-input"></div>
         <div class="auth-field"><input type="password" id="regPass2" placeholder="Confirmar senha" class="auth-input"></div>
         <div class="auth-error" id="regError"></div>
@@ -96,6 +98,12 @@
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
     </svg>
     <span>SOS</span>
+  </button>
+  <button class="bnav-btn" data-tab="perfil">
+    <svg class="bnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+    </svg>
+    <span>Perfil</span>
   </button>
 </nav>
 
@@ -357,6 +365,45 @@
     </div>
   </div>
 
+</section>
+
+<!-- ===== ABA PERFIL ===== -->
+<section class="main perfil-section" id="tabPerfil" style="display:none">
+  <div class="perfil-avatar-wrap">
+    <div class="perfil-avatar" id="perfilAvatar">?</div>
+    <div class="perfil-name" id="perfilName">Carregando...</div>
+    <div class="perfil-email" id="perfilEmail"></div>
+  </div>
+
+  <div class="perfil-card">
+    <div class="perfil-card-title">Informações pessoais</div>
+    <div class="perfil-field">
+      <label>Nome</label>
+      <input type="text" id="perfilNameInput" class="perfil-input" placeholder="Seu nome">
+    </div>
+    <div class="perfil-field">
+      <label>Data de nascimento</label>
+      <input type="date" id="perfilBirthInput" class="perfil-input">
+    </div>
+    <div class="perfil-age" id="perfilAge"></div>
+    <button class="perfil-save-btn" id="btnSavePerfil">Salvar alterações</button>
+    <div class="perfil-msg" id="perfilMsg"></div>
+  </div>
+
+  <div class="perfil-card">
+    <div class="perfil-card-title">Sua jornada</div>
+    <div class="perfil-stats-grid" id="perfilStats">
+      <div class="perfil-stat"><div class="perfil-stat-num" id="psGoals">0</div><div class="perfil-stat-label">Metas ativas</div></div>
+      <div class="perfil-stat"><div class="perfil-stat-num" id="psBestStreak">0</div><div class="perfil-stat-label">Melhor streak</div></div>
+      <div class="perfil-stat"><div class="perfil-stat-num" id="psTotalDays">0</div><div class="perfil-stat-label">Dias totais</div></div>
+      <div class="perfil-stat"><div class="perfil-stat-num" id="psCheckins">0</div><div class="perfil-stat-label">Check-ins</div></div>
+    </div>
+  </div>
+
+  <div class="perfil-card perfil-danger-card">
+    <div class="perfil-card-title">Conta</div>
+    <button class="perfil-logout-btn" id="btnPerfilLogout">Sair da conta</button>
+  </div>
 </section>
 
 <!-- FAB -->
@@ -719,8 +766,8 @@
   </div>
 </div>
 
-<script src="auth.js?v=1"></script>
-<script src="app.js?v=84"></script>
+<script src="auth.js?v=2"></script>
+<script src="app.js?v=85"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

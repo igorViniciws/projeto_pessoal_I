@@ -75,16 +75,22 @@ async function initAuth() {
   });
 
   document.getElementById('btnRegister').addEventListener('click', async () => {
-    const email = document.getElementById('regEmail').value.trim();
-    const pass  = document.getElementById('regPass').value;
-    const pass2 = document.getElementById('regPass2').value;
-    const err   = document.getElementById('regError');
+    const name      = document.getElementById('regName').value.trim();
+    const email     = document.getElementById('regEmail').value.trim();
+    const birthDate = document.getElementById('regBirthDate').value;
+    const pass      = document.getElementById('regPass').value;
+    const pass2     = document.getElementById('regPass2').value;
+    const err       = document.getElementById('regError');
     err.textContent = '';
+    if (!name)        { err.textContent = 'Informe seu nome.'; return; }
     if (!email || !pass) { err.textContent = 'Preencha todos os campos.'; return; }
     if (pass.length < 6)  { err.textContent = 'Senha mínima de 6 caracteres.'; return; }
     if (pass !== pass2)   { err.textContent = 'As senhas não coincidem.'; return; }
     document.getElementById('btnRegister').textContent = 'Criando...';
-    const { error } = await _sb.auth.signUp({ email, password: pass });
+    const { error } = await _sb.auth.signUp({
+      email, password: pass,
+      options: { data: { name, birth_date: birthDate || null } }
+    });
     document.getElementById('btnRegister').textContent = 'Criar conta';
     if (error) { err.textContent = error.message; return; }
     err.style.color = '#4ade80';
@@ -115,4 +121,66 @@ async function initAuth() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', initAuth);
+function calcAge(birthDateStr) {
+  if (!birthDateStr) return null;
+  const birth = new Date(birthDateStr);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+}
+
+function getInitials(name) {
+  if (!name) return '?';
+  return name.trim().split(/\s+/).map(w => w[0].toUpperCase()).slice(0, 2).join('');
+}
+
+async function loadPerfil() {
+  const { data: { user } } = await _sb.auth.getUser();
+  if (!user) return;
+  const meta = user.user_metadata || {};
+  const name = meta.name || '';
+  const birthDate = meta.birth_date || '';
+  const email = user.email || '';
+
+  document.getElementById('perfilAvatar').textContent = getInitials(name);
+  document.getElementById('perfilName').textContent = name || 'Sem nome';
+  document.getElementById('perfilEmail').textContent = email;
+  document.getElementById('perfilNameInput').value = name;
+  document.getElementById('perfilBirthInput').value = birthDate;
+
+  const age = calcAge(birthDate);
+  const ageEl = document.getElementById('perfilAge');
+  if (age !== null) {
+    ageEl.textContent = `${age} anos`;
+    ageEl.style.display = '';
+  } else {
+    ageEl.style.display = 'none';
+  }
+}
+
+window.loadPerfil = loadPerfil;
+
+document.addEventListener('DOMContentLoaded', () => {
+  initAuth();
+
+  document.getElementById('btnSavePerfil').addEventListener('click', async () => {
+    const name      = document.getElementById('perfilNameInput').value.trim();
+    const birthDate = document.getElementById('perfilBirthInput').value;
+    const msg       = document.getElementById('perfilMsg');
+    msg.textContent = '';
+    if (!name) { msg.style.color = '#f87171'; msg.textContent = 'Informe seu nome.'; return; }
+    document.getElementById('btnSavePerfil').textContent = 'Salvando...';
+    const { error } = await _sb.auth.updateUser({ data: { name, birth_date: birthDate || null } });
+    document.getElementById('btnSavePerfil').textContent = 'Salvar alterações';
+    if (error) { msg.style.color = '#f87171'; msg.textContent = error.message; return; }
+    msg.style.color = '#4ade80'; msg.textContent = 'Salvo!';
+    setTimeout(() => { msg.textContent = ''; }, 2000);
+    loadPerfil();
+  });
+
+  document.getElementById('btnPerfilLogout').addEventListener('click', async () => {
+    await _sb.auth.signOut();
+  });
+});

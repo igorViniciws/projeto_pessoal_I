@@ -678,6 +678,17 @@ function openOfensivaModal() {
   });
 }
 
+function loadPerfilStats() {
+  const totalGoals = goals.length;
+  const bestStreak = goals.reduce((m, g) => Math.max(m, g.longestStreak || 0), 0);
+  const totalDays  = goals.reduce((m, g) => m + (g.checkIns ? g.checkIns.length : 0), 0);
+  const checkins   = goals.reduce((m, g) => m + (g.checkIns ? g.checkIns.length : 0), 0);
+  document.getElementById('psGoals').textContent = totalGoals;
+  document.getElementById('psBestStreak').textContent = bestStreak;
+  document.getElementById('psTotalDays').textContent = totalDays;
+  document.getElementById('psCheckins').textContent = checkins;
+}
+
 async function loadStats() {
   try {
     const s = await (await fetch('/api/stats')).json();
@@ -2485,7 +2496,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const tab = btn.dataset.tab;
-    ['tabMetas','tabCheck','tabSos'].forEach(id => {
+    ['tabMetas','tabCheck','tabSos','tabPerfil'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       const show = (id === `tab${tab.charAt(0).toUpperCase()+tab.slice(1)}`);
@@ -2494,6 +2505,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     });
     if (tab === 'check') renderCheckDaily();
     if (tab === 'sos') initSos();
+    if (tab === 'perfil' && typeof loadPerfil === 'function') { loadPerfil(); loadPerfilStats(); }
   });
 });
 
