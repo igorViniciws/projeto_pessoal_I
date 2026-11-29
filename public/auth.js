@@ -136,6 +136,24 @@ function getInitials(name) {
   return name.trim().split(/\s+/).map(w => w[0].toUpperCase()).slice(0, 2).join('');
 }
 
+function updatePerfilAge(birthDate) {
+  const age = calcAge(birthDate);
+  const ageEl = document.getElementById('perfilAge');
+  if (age !== null && age >= 0) {
+    ageEl.textContent = `${age} anos`;
+    ageEl.style.display = '';
+  } else {
+    ageEl.style.display = 'none';
+  }
+}
+window.updatePerfilAge = updatePerfilAge;
+
+function fmtDate(ds) {
+  if (!ds) return 'Selecionar data';
+  const [y, m, d] = ds.split('-');
+  return `${d}/${m}/${y}`;
+}
+
 async function loadPerfil() {
   const { data: { user } } = await _sb.auth.getUser();
   if (!user) return;
@@ -148,16 +166,16 @@ async function loadPerfil() {
   document.getElementById('perfilName').textContent = name || 'Sem nome';
   document.getElementById('perfilEmail').textContent = email;
   document.getElementById('perfilNameInput').value = name;
-  document.getElementById('perfilBirthInput').value = birthDate;
 
-  const age = calcAge(birthDate);
-  const ageEl = document.getElementById('perfilAge');
-  if (age !== null) {
-    ageEl.textContent = `${age} anos`;
-    ageEl.style.display = '';
-  } else {
-    ageEl.style.display = 'none';
-  }
+  // Atualiza o calendário customizado de nascimento
+  const hiddenEl = document.getElementById('perfilBirthInput');
+  const btnEl    = document.getElementById('perfilBirthBtn');
+  const clrEl    = document.getElementById('perfilBirthClear');
+  if (hiddenEl) hiddenEl.value = birthDate;
+  if (btnEl) { btnEl.textContent = birthDate ? fmtDate(birthDate) : 'Selecionar data'; btnEl.classList.toggle('datepicker-btn-active', !!birthDate); }
+  if (clrEl) clrEl.style.display = birthDate ? 'inline-flex' : 'none';
+
+  updatePerfilAge(birthDate);
 }
 
 window.loadPerfil = loadPerfil;
