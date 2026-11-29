@@ -1535,17 +1535,6 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .datepicker-btn:hover { border-color: var(--accent); color: var(--text1); }
 .datepicker-btn-active { border-color: var(--accent); color: var(--text1); background: rgba(255,107,0,.08); }
 
-/* Inputs de data com visual do datepicker */
-.auth-date-input, .perfil-date-input {
-  background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 10px; color: var(--text2);
-  padding: 10px 14px; font-size: 14px; cursor: pointer;
-  transition: border-color .2s, color .2s;
-  color-scheme: dark;
-}
-.auth-date-input:focus, .perfil-date-input:focus { border-color: var(--flame1); outline: none; }
-.auth-date-input::-webkit-calendar-picker-indicator,
-.perfil-date-input::-webkit-calendar-picker-indicator { filter: invert(1) opacity(.5); cursor: pointer; }
 .datepicker-clear {
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 50%;

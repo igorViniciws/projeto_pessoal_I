@@ -136,6 +136,12 @@ function getInitials(name) {
   return name.trim().split(/\s+/).map(w => w[0].toUpperCase()).slice(0, 2).join('');
 }
 
+function fmtDate(ds) {
+  if (!ds) return '';
+  const [y, m, d] = ds.split('-');
+  return `${d}/${m}/${y}`;
+}
+
 async function loadPerfil() {
   const { data: { user } } = await _sb.auth.getUser();
   if (!user) return;
@@ -148,32 +154,24 @@ async function loadPerfil() {
   document.getElementById('perfilName').textContent = name || 'Sem nome';
   document.getElementById('perfilEmail').textContent = email;
   document.getElementById('perfilNameInput').value = name;
-  document.getElementById('perfilBirthInput').value = birthDate;
+
+  const hiddenEl = document.getElementById('perfilBirthInput');
+  const btnEl    = document.getElementById('perfilBirthBtn');
+  const clrEl    = document.getElementById('perfilBirthClear');
+  if (hiddenEl) hiddenEl.value = birthDate;
+  if (btnEl) { btnEl.textContent = birthDate ? fmtDate(birthDate) : 'Selecionar data'; btnEl.classList.toggle('datepicker-btn-active', !!birthDate); }
+  if (clrEl) clrEl.style.display = birthDate ? 'inline-flex' : 'none';
 
   const age = calcAge(birthDate);
   const ageEl = document.getElementById('perfilAge');
-  if (age !== null && age >= 0) {
-    ageEl.textContent = `${age} anos`;
-    ageEl.style.display = '';
-  } else {
-    ageEl.style.display = 'none';
-  }
+  if (age !== null && age >= 0) { ageEl.textContent = `${age} anos`; ageEl.style.display = ''; }
+  else ageEl.style.display = 'none';
 }
 
 window.loadPerfil = loadPerfil;
 
 document.addEventListener('DOMContentLoaded', () => {
   initAuth();
-
-  const birthInput = document.getElementById('perfilBirthInput');
-  if (birthInput) {
-    birthInput.addEventListener('change', () => {
-      const age = calcAge(birthInput.value);
-      const ageEl = document.getElementById('perfilAge');
-      if (age !== null && age >= 0) { ageEl.textContent = `${age} anos`; ageEl.style.display = ''; }
-      else ageEl.style.display = 'none';
-    });
-  }
 
   document.getElementById('btnSavePerfil').addEventListener('click', async () => {
     const name      = document.getElementById('perfilNameInput').value.trim();
