@@ -72,9 +72,17 @@ async function initAuth() {
     const { error } = await _sb.auth.signInWithPassword({ email, password: pass });
     document.getElementById('btnLogin').textContent = 'Entrar';
     if (error) {
-      if (error.message === 'Invalid login credentials') err.textContent = 'E-mail ou senha incorretos.';
-      else if (error.message.includes('Email not confirmed')) err.textContent = 'Confirme seu e-mail antes de fazer login.';
-      else err.textContent = error.message;
+      if (error.message === 'Invalid login credentials') {
+        err.textContent = 'E-mail ou senha incorretos.';
+        document.getElementById('loginResend').style.display = '';
+      } else if (error.message.includes('Email not confirmed')) {
+        err.textContent = 'Confirme seu e-mail antes de fazer login.';
+        document.getElementById('loginResend').style.display = '';
+      } else {
+        err.textContent = error.message;
+      }
+    } else {
+      document.getElementById('loginResend').style.display = 'none';
     }
   });
 
@@ -115,6 +123,15 @@ async function initAuth() {
     document.getElementById('btnReset').textContent = 'Enviar link';
     if (error) { err.textContent = error.message; return; }
     success.style.display = '';
+  });
+
+  document.getElementById('btnResendConfirm').addEventListener('click', async () => {
+    const email = document.getElementById('loginEmail').value.trim();
+    const err   = document.getElementById('loginError');
+    if (!email) { err.style.color = '#f87171'; err.textContent = 'Digite seu e-mail primeiro.'; return; }
+    const { error } = await _sb.auth.resend({ type: 'signup', email });
+    if (error) { err.style.color = '#f87171'; err.textContent = error.message; }
+    else { err.style.color = '#4ade80'; err.textContent = 'E-mail reenviado! Verifique sua caixa de entrada.'; document.getElementById('loginResend').style.display = 'none'; }
   });
 
   document.getElementById('toRegister').addEventListener('click', () => showAuth('register'));
