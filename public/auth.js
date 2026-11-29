@@ -26,7 +26,7 @@ function showApp(show) {
   document.getElementById('authScreen').style.display = show ? 'none' : '';
   document.querySelector('.header').style.display      = show ? ''     : 'none';
   document.querySelector('.bottom-nav').style.display  = show ? ''     : 'none';
-  document.querySelector('.main').style.display        = show ? ''     : 'none';
+  document.querySelectorAll('.main').forEach(el => el.style.display = show ? '' : 'none');
   const fab = document.querySelector('.fab');
   if (fab) fab.style.display = show ? '' : 'none';
 }
