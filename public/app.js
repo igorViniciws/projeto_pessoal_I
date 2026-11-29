@@ -2020,9 +2020,20 @@ function openChat() {
   document.getElementById('chatPanel').classList.add('open');
   document.getElementById('chatOverlay').classList.add('active');
   document.getElementById('fabChat').style.display='none';
+  if (window.innerWidth < 768) {
+    document.querySelector('.bottom-nav').style.display = 'none';
+    document.getElementById('chatPanel').style.bottom = '0';
+  }
   Mascot.excited();
 }
-function closeChat() { isChatOpen = false; document.getElementById('chatPanel').classList.remove('open'); document.getElementById('chatOverlay').classList.remove('active'); document.getElementById('fabChat').style.display='flex'; }
+function closeChat() {
+  isChatOpen = false;
+  document.getElementById('chatPanel').classList.remove('open');
+  document.getElementById('chatOverlay').classList.remove('active');
+  document.getElementById('fabChat').style.display='flex';
+  document.querySelector('.bottom-nav').style.display = '';
+  document.getElementById('chatPanel').style.bottom = '';
+}
 document.getElementById('fabChat').addEventListener('click', openChat);
 document.getElementById('btnCloseChat').addEventListener('click', closeChat);
 document.getElementById('chatOverlay').addEventListener('click', closeChat);
