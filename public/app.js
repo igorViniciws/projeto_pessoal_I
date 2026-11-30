@@ -1540,6 +1540,98 @@ const ICON_OPTIONS = {
 
 const ALL_ICONS = [...new Set(Object.values(ICON_OPTIONS).flat())];
 
+// ---- Universal Emoji Picker ----
+const EP_CATS = {
+  '⭐': [...new Set(Object.values(ICON_OPTIONS).flat())],
+  '🏃': ['🏋️','🏃','🚴','🧘','🏊','⚽','🏀','🎾','⚔️','🥊','🤸','🧗','🏄','🤾','🏇','🎿','⛷️','🏂','🤺','🥋','🤼','🤽','🏌️','🏹','🎯','🎱','🏓','🏸','🤿','🛹','🛼','🛷','🥌','🛶','🧜','🏋','🦾','💪','🦵','🦿','🦶','🧠','❤️','🫀','🫁','🦷','🦴'],
+  '📚': ['📖','📚','📝','✏️','🖊️','🖋️','📓','📔','📒','📃','📄','📋','📊','📈','📉','📐','📏','🔭','🔬','🧪','🧫','🧬','💡','🔦','🕯️','🏫','🎓','🎒','🖥️','💻','📱','⌨️','🖱️','🖨️','📡','🔋','💾','💿','📀','🗂️','📁','📂','🗃️','🗄️','🗑️','✂️','🔑','🗝️','🔐','🔒','🔓'],
+  '💼': ['💼','👔','🏢','🤝','👥','📧','📱','💻','🌐','🔗','🏦','💳','💰','💵','📊','📈','💱','⚙️','🔧','🛠️','🏗️','📋','📌','✍️','🗂️','🎤','📸','🎥','🌍','🗣️','👑','🏆','🥇','🎖️','🏅','🎗️','⭐','🌟','✨','🔑','🗝️','🔐','🔒','⚖️','🛡️'],
+  '🌱': ['🌱','🌿','🌲','🌳','🌴','🌵','🌾','🍀','🍃','🌸','🌺','🌻','🌼','💐','🌹','🌷','🍂','🍁','🍄','🌊','🏞️','🏔️','⛰️','🌋','🗻','🏕️','⛺','🌃','🌆','🌇','🌉','🌈','❄️','⛅','☀️','🌙','⭐','🌟','✨','🌠','🌌','🌀','🌪️','🌤️','⛈️','🌧️','🌦️','🌥️','☁️','🌫️'],
+  '🎨': ['🎨','🎭','🎬','🎤','🎵','🎶','🎼','🎹','🎸','🎺','🎻','🥁','🎙️','🎚️','🎛️','📻','🎮','🕹️','🧩','🎲','🎯','🎱','🎪','🎠','🎡','🎢','🎟️','🎫','🎗️','🎀','🎁','🎊','🎉','🎈','🎆','🎇','🧨','✨','🎃','🎄','🎑','🎐','🎏','🎎','🪅','🪆','🪁','🛍️','🏮'],
+  '🍎': ['🍎','🍊','🍋','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌽','🥕','🧄','🧅','🥔','🍠','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🌭','🍔','🍟','🍕','🫔','🌮','🌯','🧆','🥙','🥗'],
+  '😀': ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','🫠','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🫢','🫣','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','🫨','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳','🥺','🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖'],
+};
+
+let _epCallback = null;
+let _epCurrent = null;
+let _epActiveCat = '⭐';
+
+function _epRender(filter = '') {
+  const grid = document.getElementById('epGrid');
+  if (!grid) return;
+  const list = filter
+    ? Object.values(EP_CATS).flat().filter((e,i,a) => a.indexOf(e)===i && e.includes(filter))
+    : (EP_CATS[_epActiveCat] || EP_CATS['⭐']);
+  grid.innerHTML = list.map(e =>
+    `<button class="ep-emoji${e === _epCurrent ? ' ep-selected' : ''}" data-e="${e}">${e}</button>`
+  ).join('');
+  grid.querySelectorAll('.ep-emoji').forEach(b => {
+    b.addEventListener('click', () => {
+      _epCurrent = b.dataset.e;
+      _epCallback && _epCallback(_epCurrent);
+      closeEmojiPicker();
+    });
+  });
+}
+
+function openEmojiPicker(anchorEl, currentIcon, onSelect) {
+  const pop = document.getElementById('emojiPickerPopup');
+  if (!pop) return;
+  _epCallback = onSelect;
+  _epCurrent = currentIcon;
+  _epActiveCat = '⭐';
+
+  // Tabs
+  const tabs = document.getElementById('epTabs');
+  tabs.innerHTML = Object.keys(EP_CATS).map(cat =>
+    `<button class="ep-tab${cat === _epActiveCat ? ' active' : ''}" data-cat="${cat}">${cat}</button>`
+  ).join('');
+  tabs.querySelectorAll('.ep-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      _epActiveCat = b.dataset.cat;
+      tabs.querySelectorAll('.ep-tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      document.getElementById('epSearch').value = '';
+      _epRender();
+    });
+  });
+
+  // Search
+  const search = document.getElementById('epSearch');
+  search.value = '';
+  search.oninput = () => _epRender(search.value.trim());
+
+  _epRender();
+
+  // Position
+  pop.style.display = 'flex';
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = 320, ph = 360;
+  let top = rect.bottom + 6;
+  let left = rect.left;
+  if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
+  if (left < 12) left = 12;
+  if (top + ph > window.innerHeight - 12) top = rect.top - ph - 6;
+  pop.style.top = top + 'px';
+  pop.style.left = left + 'px';
+
+  setTimeout(() => {
+    document.addEventListener('click', _epOutside, { once: true, capture: true });
+  }, 0);
+}
+
+function _epOutside(e) {
+  const pop = document.getElementById('emojiPickerPopup');
+  if (pop && !pop.contains(e.target)) closeEmojiPicker();
+  else document.addEventListener('click', _epOutside, { once: true, capture: true });
+}
+
+function closeEmojiPicker() {
+  const pop = document.getElementById('emojiPickerPopup');
+  if (pop) pop.style.display = 'none';
+  document.removeEventListener('click', _epOutside, true);
+}
+
 let editingIcon = null;
 
 function buildIconPicker(containerEl, currentIcon, allIcons, onSelect) {
@@ -1563,13 +1655,21 @@ function openEditPanel() {
   document.getElementById('editDuration').value = currentDetailGoal.duration || '';
   editingIcon = currentDetailGoal.customIcon || (catMeta[currentDetailGoal.category] || catMeta.outro).emoji;
 
-  // Mostra emoji atual no suggest
-  const suggest = document.getElementById('editEmojiSuggest');
-  if (suggest && editingIcon) { suggest.textContent = editingIcon; suggest.style.display = 'flex'; }
+  const editBtn = document.getElementById('editIconBtn');
+  if (editBtn) editBtn.textContent = editingIcon || '🎯';
 
   panel.style.display = 'block';
   document.getElementById('editTitleInput').focus();
 }
+
+// Edit panel icon picker
+document.getElementById('editIconBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  openEmojiPicker(this, editingIcon || '🎯', ic => {
+    editingIcon = ic;
+    this.textContent = ic;
+  });
+});
 
 // Auto-emoji no campo de edição de categoria
 document.getElementById('editTitleInput').addEventListener('input', function() {
@@ -1637,11 +1737,9 @@ function openSubEditModal(goalId, subId) {
         <button class="btn-icon" id="btnCloseSubEdit">✕</button>
       </div>
       <div class="sub-edit-name-row">
-        <span class="sub-edit-preview" id="subEditPreview">${sub.icon}</span>
+        <button type="button" class="icon-pick-btn" id="subEditPreview" title="Escolher ícone">${sub.icon}</button>
         <input class="sub-edit-name-input" id="subEditName" type="text" value="${esc(sub.name)}" maxlength="40">
       </div>
-      <div class="sub-edit-picker-label">Escolha um ícone</div>
-      <div class="sub-edit-icon-grid" id="subEditIconGrid"></div>
       <div class="sub-edit-picker-label">Tempo por sessão</div>
       <select id="subEditDuration" class="duration-select" style="margin:0 0 12px">
         <option value="">Livre</option>
@@ -1660,15 +1758,14 @@ function openSubEditModal(goalId, subId) {
     </div>`;
   document.body.appendChild(modal);
 
-  buildIconPicker(
-    document.getElementById('subEditIconGrid'),
-    selectedIcon,
-    allIcons,
-    ic => {
+  // Wire icon picker on the preview button
+  document.getElementById('subEditPreview').addEventListener('click', function(e) {
+    e.stopPropagation();
+    openEmojiPicker(this, selectedIcon, ic => {
       selectedIcon = ic;
-      document.getElementById('subEditPreview').textContent = ic;
-    }
-  );
+      this.textContent = ic;
+    });
+  });
 
   const close = () => modal.remove();
   document.getElementById('btnCloseSubEdit').addEventListener('click', close);
@@ -1920,6 +2017,35 @@ document.getElementById('subName').addEventListener('input', function() {
     const btn = document.getElementById('subIconBtn');
     if (btn) { btn.textContent = emoji; btn.classList.remove('emoji-flash'); void btn.offsetWidth; btn.classList.add('emoji-flash'); }
   }
+});
+
+// ---- Icon picker wiring ----
+// Goal icon (create modal)
+document.getElementById('goalIconPreviewBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  openEmojiPicker(this, createSelectedIcon || '🎯', ic => {
+    createSelectedIcon = ic;
+    this.textContent = ic;
+  });
+});
+
+// Sub icon (detail panel - add sub form)
+document.getElementById('subIconBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  openEmojiPicker(this, _subIconVal || '📌', ic => {
+    _subIconVal = ic;
+    document.getElementById('subIcon').value = ic;
+    this.textContent = ic;
+  });
+});
+
+// Pending sub icon (create modal)
+document.getElementById('pendingSubIconBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  openEmojiPicker(this, _pendingSubIcon || '📒', ic => {
+    _pendingSubIcon = ic;
+    this.textContent = ic;
+  });
 });
 
 // ---- Auto-emoji: pending sub name (create modal) ----

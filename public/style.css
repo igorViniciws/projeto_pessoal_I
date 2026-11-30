@@ -1681,9 +1681,59 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   font-size: 22px; min-width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg3); border: 1px solid var(--border); border-radius: 10px;
-  cursor: default; transition: transform .2s; flex-shrink: 0;
+  cursor: pointer; transition: transform .2s, border-color .15s; flex-shrink: 0;
 }
+.sub-icon-btn:hover { border-color: var(--flame1); transform: scale(1.08); }
 .add-sub-row .sub-icon-btn { font-size: 20px; min-width: 36px; height: 36px; }
+
+/* ---- Icon pick button (goal title row) ---- */
+.icon-pick-btn {
+  font-size: 24px; min-width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 12px;
+  cursor: pointer; transition: transform .15s, border-color .15s; flex-shrink: 0;
+}
+.icon-pick-btn:hover { border-color: var(--flame1); transform: scale(1.1); }
+
+/* ---- Universal Emoji Picker Popup ---- */
+.ep-popup {
+  position: fixed; z-index: 9999;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: 0 8px 40px rgba(0,0,0,.7);
+  width: 320px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; gap: 0;
+  overflow: hidden;
+}
+.ep-search-row { padding: 10px 10px 0; }
+.ep-search {
+  width: 100%; padding: 8px 12px; border-radius: 10px;
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); font-size: 14px; box-sizing: border-box;
+}
+.ep-search:focus { outline: none; border-color: var(--flame1); }
+.ep-tabs {
+  display: flex; gap: 2px; padding: 8px 10px 4px; overflow-x: auto;
+  scrollbar-width: none;
+}
+.ep-tabs::-webkit-scrollbar { display: none; }
+.ep-tab {
+  font-size: 18px; padding: 4px 8px; border-radius: 8px; border: none;
+  background: none; cursor: pointer; opacity: .55; transition: opacity .15s, background .15s;
+  flex-shrink: 0;
+}
+.ep-tab.active, .ep-tab:hover { opacity: 1; background: var(--bg3); }
+.ep-grid {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  gap: 2px; padding: 6px 10px 12px; max-height: 240px; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.ep-emoji {
+  font-size: 22px; padding: 4px; border-radius: 8px; border: none;
+  background: none; cursor: pointer; transition: background .1s, transform .1s;
+  text-align: center; line-height: 1.2;
+}
+.ep-emoji:hover { background: var(--bg3); transform: scale(1.2); }
+.ep-emoji.ep-selected { background: rgba(255,107,0,.2); outline: 1px solid var(--flame1); }
 
 @keyframes emojiFlash {
   0%   { transform: scale(1); }
