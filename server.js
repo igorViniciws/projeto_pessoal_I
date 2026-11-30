@@ -133,6 +133,9 @@ function checkOfensivaStatus(data) {
   if (o.lastChecked === today) return; // já verificou hoje
   o.lastChecked = today;
 
+  // Se a ofensiva começou hoje, não penaliza pelo ontem
+  if (o.startDate === today) return;
+
   const goals = data.goals || [];
   if (goals.length === 0) return;
 
@@ -408,7 +411,8 @@ app.post('/api/ofensiva', async (req, res) => {
     let o = null;
     if (active !== false) {
       if (!days || days < 1) return res.status(400).json({ error: 'Informe o número de dias.' });
-      o = { active: true, days: Number(days), startDate: new Date().toISOString().split('T')[0] };
+      const today = new Date().toISOString().split('T')[0];
+      o = { active: true, days: Number(days), startDate: today, lastChecked: today };
     }
     await setConfig('ofensiva', o);
     res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o) });
