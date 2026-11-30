@@ -410,7 +410,7 @@ function categoryDeadlineHeatmap(subs) {
   const startD = new Date(globalStart + 'T00:00:00');
   const endD   = new Date(globalEnd   + 'T00:00:00');
   const totalDays = Math.round((endD - startD) / 86400000) + 1;
-  if (totalDays <= 0 || totalDays > 365) return miniHeatmap28([]);
+  if (totalDays <= 0 || totalDays > 730) return miniHeatmap28([]);
 
   // Pré-computa sets de check-ins e ranges de cada sub
   const subInfos = subsWithRange.map(sub => {
@@ -1051,6 +1051,8 @@ function renderHeatmap365(checkIns, notes, createdAt, deadline) {
   gridHtml += '</div>';
 
   wrap.innerHTML = monthHtml + gridHtml;
+  wrap.style.display = '';
+  if (lbl) lbl.style.display = '';
 }
 
 // ---- Badges ----
@@ -2829,9 +2831,12 @@ function calOutsideClick(e) {
     return;
   }
   const inner = pop.querySelector('.cal-inner');
-  // composedPath preserves the original event path even after DOM mutations (e.g. renderCalendar rebuilds calGrid)
   const path = e.composedPath ? e.composedPath() : [];
-  const insideInner = inner && (inner.contains(e.target) || path.includes(inner));
+  // Check current DOM + original event path (handles calGrid rebuild after touchend)
+  const insideInner = inner && (
+    inner.contains(e.target) ||
+    path.some(el => el === inner || el === pop)
+  );
   if (!insideInner) closeCalendar();
 }
 function renderCalendar() {
@@ -2863,8 +2868,10 @@ function renderCalendar() {
     }
     html += `<button type="button" class="${cls}" data-date="${ds}">${d}</button>`;
   }
-  document.getElementById('calGrid').innerHTML = html;
-  document.querySelectorAll('.cal-day[data-date]').forEach(b => {
+  const calGrid = document.getElementById('calGrid');
+  calGrid.innerHTML = html;
+  calGrid.querySelectorAll('.cal-day[data-date]').forEach(b => {
+    b.addEventListener('touchend', e => { e.preventDefault(); selectCalDate(b.dataset.date); }, { passive: false });
     b.addEventListener('click', () => selectCalDate(b.dataset.date));
   });
 
