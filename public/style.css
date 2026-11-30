@@ -126,7 +126,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .header-stats { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; }
 .stat-pill { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--text2); }
 .flame-pill { border-color: rgba(255,107,0,0.3); color: var(--flame2); }
-.btn-add { background: linear-gradient(135deg, var(--flame1), var(--ember)); color: white; border: none; border-radius: 10px; padding: 8px 18px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s, box-shadow .15s; white-space: nowrap; flex-shrink: 0; }
+.btn-add { background: linear-gradient(135deg, var(--flame1), var(--ember)); color: white; border: none; border-radius: 10px; padding: 8px 18px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s, box-shadow .15s; white-space: nowrap; flex-shrink: 0; letter-spacing: .3px; }
 .btn-add:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(255,107,0,.4); }
 
 /* ---- Bottom Nav ---- */
@@ -374,7 +374,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   box-shadow: 0 4px 24px rgba(0,0,0,.6);
   animation: fadeSlideUp .3s ease both;
 }
-.btn-ofensiva-global { background: linear-gradient(135deg, rgba(239,68,68,.2), rgba(220,38,38,.15)); border: 1px solid rgba(239,68,68,.4); border-radius: 10px; color: #fca5a5; font-size: 13px; font-weight: 700; padding: 8px 16px; cursor: pointer; transition: all .2s; }
+.btn-ofensiva-global { background: linear-gradient(135deg, rgba(239,68,68,.2), rgba(220,38,38,.15)); border: 1px solid rgba(239,68,68,.4); border-radius: 10px; color: #fca5a5; font-size: 13px; font-weight: 700; padding: 8px 16px; cursor: pointer; transition: all .2s; white-space: nowrap; flex-shrink: 0; }
 .btn-ofensiva-global:hover { background: linear-gradient(135deg, rgba(239,68,68,.35), rgba(220,38,38,.25)); }
 
 /* Card top row */
@@ -1535,7 +1535,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   background: rgba(255,107,0,.12); border: 1px solid rgba(255,107,0,.3);
   color: #ff9500; font-size: 13px; font-weight: 700;
   padding: 8px 14px; border-radius: 20px; cursor: pointer;
-  transition: background .2s; white-space: nowrap;
+  transition: background .2s; white-space: nowrap; flex-shrink: 0;
 }
 .btn-report-header:hover { background: rgba(255,107,0,.25); }
 
@@ -1759,13 +1759,17 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
 @media (max-width: 399px) {
-  .header { padding: 0 12px; }
-  .header-inner { height: 52px; gap: 8px; }
+  .header { padding: 0 10px; }
+  .header-inner { height: 52px; gap: 6px; }
   body { padding-top: 52px; }
   .header-stats { display: none; }
-  .logo-flame { font-size: 20px; }
-  .logo-text { font-size: 15px; letter-spacing: 2px; }
-  .btn-add { font-size: 12px; padding: 6px 10px; }
+  .logo-flame { font-size: 18px; }
+  .logo-text { font-size: 13px; letter-spacing: 1.5px; }
+  .btn-add { font-size: 11px; padding: 6px 8px; border-radius: 8px; }
+  .btn-report-header { font-size: 0; padding: 7px 10px; border-radius: 50%; }
+  .btn-report-header::before { content: '📊'; font-size: 16px; }
+  .btn-ofensiva-global { font-size: 0; padding: 7px 10px; border-radius: 50%; }
+  .btn-ofensiva-global::before { content: '⚔️'; font-size: 16px; }
   .main { padding: 16px 12px 100px; }
   .check-section { padding: 16px 12px 100px; }
   .goals-grid { grid-template-columns: 1fr; gap: 12px; }
@@ -1797,12 +1801,14 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 
 /* --- Mobile 400–599px --- */
 @media (min-width: 400px) and (max-width: 599px) {
-  .header { padding: 0 16px; }
-  .header-inner { height: 56px; gap: 10px; }
+  .header { padding: 0 14px; }
+  .header-inner { height: 56px; gap: 8px; }
   body { padding-top: 56px; }
   .header-stats { display: none; }
-  .logo-text { font-size: 17px; letter-spacing: 3px; }
-  .btn-add { font-size: 13px; padding: 7px 13px; }
+  .logo-text { font-size: 15px; letter-spacing: 2px; }
+  .btn-add { font-size: 12px; padding: 6px 11px; border-radius: 8px; }
+  .btn-report-header { font-size: 12px; padding: 6px 10px; }
+  .btn-ofensiva-global { font-size: 12px; padding: 6px 10px; border-radius: 8px; }
   .main { padding: 18px 14px 104px; }
   .check-section { padding: 18px 14px 104px; }
   .goals-grid { grid-template-columns: 1fr; gap: 14px; }
