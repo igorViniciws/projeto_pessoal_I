@@ -1102,8 +1102,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .edit-panel-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
 /* Sub edit modal */
-.sub-edit-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 400; display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(6px); animation: fadeUp .15s ease; }
-.sub-edit-modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 18px; padding: 20px; width: 100%; max-width: 440px; animation: popIn .2s cubic-bezier(.34,1.56,.64,1); }
+.sub-edit-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 400; display: flex; align-items: flex-start; justify-content: center; padding: 16px; backdrop-filter: blur(6px); animation: fadeUp .15s ease; overflow-y: auto; }
+.sub-edit-modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 18px; padding: 20px; width: 100%; max-width: 440px; max-height: calc(100dvh - 32px); overflow-y: auto; animation: popIn .2s cubic-bezier(.34,1.56,.64,1); margin: auto 0; }
 .sub-edit-header { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
 
 /* Check edit — seção adicionar item */

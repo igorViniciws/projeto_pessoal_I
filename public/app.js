@@ -2829,9 +2829,10 @@ function calOutsideClick(e) {
     return;
   }
   const inner = pop.querySelector('.cal-inner');
-  if (inner && !inner.contains(e.target)) {
-    closeCalendar();
-  }
+  // composedPath preserves the original event path even after DOM mutations (e.g. renderCalendar rebuilds calGrid)
+  const path = e.composedPath ? e.composedPath() : [];
+  const insideInner = inner && (inner.contains(e.target) || path.includes(inner));
+  if (!insideInner) closeCalendar();
 }
 function renderCalendar() {
   const year = _calDate.getFullYear();
