@@ -2072,7 +2072,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .detail-charts .chart-block { border-right: none; border-bottom: 1px solid var(--border); }
   .sub-edit-modal { padding: 16px; }
   .sos-section { padding: 18px 14px 104px; }
-  .sub-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .sub-grid { grid-template-columns: 1fr !important; }
 }
 
 /* --- Tablet portrait 600–767px --- */
