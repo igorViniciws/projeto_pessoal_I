@@ -273,7 +273,7 @@ function _buildCells(set, startD, totalDays, todayStr) {
     if (isFuture) cls += ' dh-future';
     else if (isDone) cls += ' dh-done';
     if (isToday) cls += ' dh-today';
-    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}"></div>`;
+    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}">${d.getDate()}</div>`;
   }).join('');
   return { cells: spacers + cells, done };
 }
