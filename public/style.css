@@ -2008,7 +2008,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .chat-panel.open { bottom: 0 !important; z-index: 400 !important; }
   /* Detail modal full-screen no mobile para acomodar muitas subcategorias */
   #detailOverlay { padding: 0; align-items: flex-start; }
-  #detailOverlay .modal { border-radius: 0; max-height: 100dvh; height: 100dvh; max-width: 100%; margin: 0; }
+  #detailOverlay .modal { border-radius: 0; max-height: 100dvh; height: 100dvh; max-width: 100%; margin: 0; overflow-y: auto; overflow-x: hidden; }
 }
 
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
