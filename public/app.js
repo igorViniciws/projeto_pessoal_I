@@ -1331,9 +1331,6 @@ function renderSubs(goal) {
     return `<div class="sub-card ${done?'sub-done':''}" data-subid="${s.id}">
       <div class="sub-card-top">
         <span class="sub-card-icon">${s.icon}</span>
-        <div class="sub-card-title-col">
-          <span class="sub-card-name">${esc(s.name)}</span>
-        </div>
         <div class="sub-card-actions">
           <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">
             ${timerIcon}${timerDisplay ? `<span>${timerDisplay}</span>` : ''}
@@ -1342,6 +1339,7 @@ function renderSubs(goal) {
           <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
         </div>
       </div>
+      <div class="sub-card-name">${esc(s.name)}</div>
       <div class="sub-card-stats">
         <div class="sub-mini-stat">
           <div class="sub-mini-num ${streak===0?'dead':''}">${streak}</div>
