@@ -6,7 +6,7 @@
   <title>IGNITE — Não Desista</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="ignite-mascot.png">
-  <meta name="theme-color" content="#ff6b00">
+  <meta name="theme-color" content="#0a0a12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=110">
+  <link rel="stylesheet" href="style.css?v=118">
 </head>
 <body>
 
@@ -337,39 +337,7 @@
       </div>
     </div>
 
-    <!-- Edit panel (hidden by default) -->
-    <div class="edit-panel" id="editPanel" style="display:none">
-      <div class="edit-fields">
-        <div class="edit-field-group">
-          <label>Nome</label>
-          <div class="input-emoji-row">
-            <button type="button" class="icon-pick-btn" id="editIconBtn" title="Escolher ícone">🎯</button>
-            <input type="text" id="editTitleInput" maxlength="80">
-          </div>
-        </div>
-        <div class="edit-field-group">
-          <label>Motivação</label>
-          <textarea id="editWhyInput" rows="2" maxlength="300"></textarea>
-        </div>
-        <div class="edit-field-group">
-          <label>Tempo por sessão</label>
-          <select id="editDuration" class="duration-select">
-            <option value="">Livre</option>
-            <option value="15min">⏱️ 15 minutos</option>
-            <option value="30min">⏱️ 30 minutos</option>
-            <option value="45min">⏱️ 45 minutos</option>
-            <option value="1h">⏱️ 1 hora</option>
-            <option value="1h30">⏱️ 1h30</option>
-            <option value="2h">⏱️ 2 horas</option>
-            <option value="3h+">⏱️ 3 horas ou mais</option>
-          </select>
-        </div>
-      </div>
-      <div class="edit-panel-actions">
-        <button class="btn-sm-cancel" id="btnCancelEdit">Cancelar</button>
-        <button class="btn-sm-save" id="btnSaveEdit">💾 Salvar</button>
-      </div>
-    </div>
+    <!-- Edit panel placeholder (now a modal, see below) -->
 
     <!-- Stats row -->
     <div class="detail-stats-row">
@@ -424,26 +392,60 @@
         <button class="btn-sm-add" id="btnAddSub">+ Adicionar</button>
       </div>
 
-      <!-- Add sub form -->
-      <div class="add-sub-form" id="addSubForm" style="display:none">
-        <div class="add-sub-row">
-          <div class="sub-icon-btn" id="subIconBtn">📌</div>
-          <input type="hidden" id="subIcon" value="📌">
-          <input type="text" id="subName" placeholder="Ex: Cálculo I, Treino A, Peito..." maxlength="40">
-        </div>
-        <div class="add-sub-row add-sub-row-2">
-          <select id="subDuration" class="duration-select duration-select-sm">
+      <!-- Add sub modal (hidden, opened as popup) -->
+      <div id="addSubModal" class="sub-edit-modal-overlay" style="display:none">
+        <div class="sub-edit-modal">
+          <div class="sub-edit-header">
+            <span>Adicionar subcategoria</span>
+            <button class="btn-icon" id="btnCancelSub">✕</button>
+          </div>
+          <div class="sub-edit-name-row">
+            <div class="sub-icon-btn" id="subIconBtn">📌</div>
+            <input type="hidden" id="subIcon" value="📌">
+            <input class="sub-edit-name-input" type="text" id="subName" placeholder="Ex: Cálculo I, Treino A, Peito..." maxlength="40">
+          </div>
+          <div class="sub-edit-picker-label">⏱️ TEMPO POR SESSÃO</div>
+          <select id="subDuration" class="duration-select" style="width:100%;margin-bottom:16px">
             <option value="">Livre</option>
-            <option value="15min">⏱️ 15min</option>
-            <option value="30min">⏱️ 30min</option>
-            <option value="45min">⏱️ 45min</option>
-            <option value="1h">⏱️ 1h</option>
+            <option value="15min">⏱️ 15 minutos</option>
+            <option value="30min">⏱️ 30 minutos</option>
+            <option value="45min">⏱️ 45 minutos</option>
+            <option value="1h">⏱️ 1 hora</option>
             <option value="1h30">⏱️ 1h30</option>
-            <option value="2h">⏱️ 2h</option>
-            <option value="3h+">⏱️ 3h+</option>
+            <option value="2h">⏱️ 2 horas</option>
+            <option value="3h+">⏱️ 3 horas ou mais</option>
           </select>
-          <button class="btn-sm-save" id="btnSaveSub">Salvar</button>
-          <button class="btn-sm-cancel" id="btnCancelSub">✕</button>
+          <div class="sub-edit-picker-label">🔁 FREQUÊNCIA</div>
+          <div class="sub-edit-freq-row" id="addSubFreqRow">
+            <button type="button" class="psd-freq-btn sub-edit-freq-btn active" data-freq="daily">Diário</button>
+            <button type="button" class="psd-freq-btn sub-edit-freq-btn" data-freq="weekly">Semanal</button>
+            <button type="button" class="psd-freq-btn sub-edit-freq-btn" data-freq="monthly">Mensal</button>
+            <button type="button" class="psd-freq-btn sub-edit-freq-btn" data-freq="once">Único</button>
+          </div>
+          <div id="addSubFreqWeekly" style="display:none;margin-bottom:8px">
+            <div class="freq-weekdays-label">Dias da semana:</div>
+            <div class="add-sub-weekdays weekday-btns">
+              <button type="button" class="weekday-btn" data-day="0">Dom</button>
+              <button type="button" class="weekday-btn" data-day="1">Seg</button>
+              <button type="button" class="weekday-btn" data-day="2">Ter</button>
+              <button type="button" class="weekday-btn" data-day="3">Qua</button>
+              <button type="button" class="weekday-btn" data-day="4">Qui</button>
+              <button type="button" class="weekday-btn" data-day="5">Sex</button>
+              <button type="button" class="weekday-btn" data-day="6">Sáb</button>
+            </div>
+          </div>
+          <div id="addSubFreqMonthly" style="display:none;margin-bottom:8px">
+            <label class="freq-day-label">Dia do mês: <input type="number" id="addSubFreqMonthDay" class="freq-day-input" min="1" max="31" value="1"></label>
+          </div>
+          <div class="sub-edit-picker-label">📅 PERÍODO DE ATIVAÇÃO</div>
+          <button type="button" class="psd-range-btn" id="addSubRangeBtn">📅 Selecionar período</button>
+          <input type="hidden" id="addSubStart">
+          <input type="hidden" id="addSubEnd">
+          <p class="sub-date-hint">Deixe em branco para sempre ativo</p>
+          <div class="sub-edit-actions">
+            <button class="btn-sm-cancel" id="btnCancelSub2">Cancelar</button>
+            <button class="btn-sm-save" id="btnSaveSub">💾 Salvar</button>
+          </div>
         </div>
       </div>
 
@@ -511,8 +513,47 @@
         <div class="pending-sub-row">
           <div class="sub-icon-btn" id="pendingSubIconBtn">📌</div>
           <input type="text" id="pendingSubName" placeholder="Ex: Treino A, Cálculo I, Peito..." maxlength="40">
-          <button type="button" class="btn-add-pending-sub" id="btnAddPendingSub">+ Adicionar</button>
         </div>
+        <div class="pending-sub-dates">
+          <div class="psd-section">
+            <span class="psd-icon">🔁</span>
+            <span class="psd-label">FREQUÊNCIA</span>
+          </div>
+          <div class="psd-freq-options">
+            <button type="button" class="psd-freq-btn active" data-freq="daily">Diário</button>
+            <button type="button" class="psd-freq-btn" data-freq="weekly">Semanal</button>
+            <button type="button" class="psd-freq-btn" data-freq="monthly">Mensal</button>
+            <button type="button" class="psd-freq-btn" data-freq="once">Único</button>
+          </div>
+          <div class="psd-freq-sub" id="psdFreqWeekly" style="display:none">
+            <p class="psd-hint">Quais dias da semana?</p>
+            <div class="weekday-btns psd-weekdays">
+              <button type="button" class="weekday-btn" data-day="0">Dom</button>
+              <button type="button" class="weekday-btn" data-day="1">Seg</button>
+              <button type="button" class="weekday-btn" data-day="2">Ter</button>
+              <button type="button" class="weekday-btn" data-day="3">Qua</button>
+              <button type="button" class="weekday-btn" data-day="4">Qui</button>
+              <button type="button" class="weekday-btn" data-day="5">Sex</button>
+              <button type="button" class="weekday-btn" data-day="6">Sáb</button>
+            </div>
+          </div>
+          <div class="psd-freq-sub" id="psdFreqMonthly" style="display:none">
+            <p class="psd-hint">Dia do mês:</p>
+            <input type="number" id="psdFreqMonthDay" class="freq-day-input" min="1" max="31" value="1">
+          </div>
+
+          <div class="psd-sep"></div>
+
+          <div class="psd-section">
+            <span class="psd-icon">📅</span>
+            <span class="psd-label">PERÍODO DE ATIVAÇÃO</span>
+          </div>
+          <button type="button" class="psd-range-btn" id="pendingSubRangeBtn">📅 Selecionar período</button>
+          <input type="hidden" id="pendingSubStart">
+          <input type="hidden" id="pendingSubEnd">
+          <p class="psd-hint">Deixe em branco para sempre ativo</p>
+        </div>
+        <button type="button" class="btn-add-pending-sub" id="btnAddPendingSub">+ Adicionar</button>
       </div>
 
       <!-- 7. Frequência -->
@@ -592,8 +633,8 @@
       <div class="welcome-mascot-wrap">
         <img src="ignite-mascot.png" class="welcome-mascot" alt="IGNITE">
       </div>
-      <p><strong>Ei! Sou o Ignis</strong>, seu coach de fogo. 🔥</p>
-      <p>Clique em qualquer meta para ver detalhes e gráficos. Precisa de motivação? Fala comigo.</p>
+      <p><strong>Ei! Sou o Ignis</strong> 🔥</p>
+      <p>Tô aqui pra te ajudar com o app, bater um papo, dar suporte quando precisar — ou só ouvir. Fala o que quiser.</p>
     </div>
   </div>
   <div class="chat-quit-wrap">
@@ -603,6 +644,46 @@
     <div class="input-row">
       <textarea class="chat-input" id="chatInput" placeholder="Fale com seu coach..." rows="1"></textarea>
       <button class="btn-send" id="btnSend">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit goal modal -->
+<div class="sub-edit-modal-overlay" id="editPanel" style="display:none">
+  <div class="sub-edit-modal">
+    <div class="sub-edit-header">
+      <span>Editar meta</span>
+      <button class="btn-icon" id="btnCancelEdit">✕</button>
+    </div>
+    <div class="edit-fields">
+      <div class="edit-field-group">
+        <label>Nome</label>
+        <div class="input-emoji-row" style="margin-bottom:0">
+          <button type="button" class="icon-pick-btn" id="editIconBtn" title="Escolher ícone">🎯</button>
+          <input type="text" id="editTitleInput" maxlength="80" style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:15px;font-weight:600;font-family:inherit;width:100%">
+        </div>
+      </div>
+      <div class="edit-field-group">
+        <label>Motivação</label>
+        <textarea id="editWhyInput" rows="3" maxlength="300" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;resize:none"></textarea>
+      </div>
+      <div class="edit-field-group">
+        <label>⏱️ Tempo por sessão</label>
+        <select id="editDuration" class="duration-select" style="width:100%">
+          <option value="">Livre</option>
+          <option value="15min">⏱️ 15 minutos</option>
+          <option value="30min">⏱️ 30 minutos</option>
+          <option value="45min">⏱️ 45 minutos</option>
+          <option value="1h">⏱️ 1 hora</option>
+          <option value="1h30">⏱️ 1h30</option>
+          <option value="2h">⏱️ 2 horas</option>
+          <option value="3h+">⏱️ 3 horas ou mais</option>
+        </select>
+      </div>
+    </div>
+    <div class="sub-edit-actions">
+      <button class="btn-sm-cancel" id="btnCancelEdit2">Cancelar</button>
+      <button class="btn-sm-save" id="btnSaveEdit">💾 Salvar</button>
     </div>
   </div>
 </div>
@@ -712,7 +793,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=100"></script>
+<script src="app.js?v=118"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

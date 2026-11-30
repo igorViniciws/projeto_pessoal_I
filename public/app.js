@@ -293,62 +293,74 @@ function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
   return _buildDeadlineBlock(cells, done, totalDays, '', large);
 }
 
-// Heatmap da categoria com subcategorias: inclui todas com startDate ou deadline
+// Heatmap unificado da categoria: um calendário do início mais cedo até o fim mais tarde
 function categoryDeadlineHeatmap(subs) {
   const todayStr = today();
-  // Inclui subs com startDate OU deadline definidos
   const subsWithRange = subs.filter(s => s.startDate || s.deadline);
   if (!subsWithRange.length) return miniHeatmap28([]);
 
-  // Monta todas as células concatenadas em sequência
-  let allCells = '';
-  let totalDays = 0;
-  let totalDone = 0;
-  let firstSub = true;
-
+  // Calcula o range global
+  let globalStart = null, globalEnd = null;
   subsWithRange.forEach(sub => {
-    const set = new Set(sub.checkIns || []);
-    // startDate definido pelo usuário, ou hoje (se só tem deadline futuro), ou criação
-    const startStr = sub.startDate || (sub.deadline >= todayStr ? todayStr : (sub.createdAt || todayStr).split('T')[0]);
-    // endDate: deadline ou startDate + 7 dias como fallback
-    let endStr = sub.deadline;
-    if (!endStr) {
-      const sd = new Date(startStr + 'T00:00:00');
-      sd.setDate(sd.getDate() + 6);
-      endStr = sd.toISOString().split('T')[0];
-    }
-    const startD = new Date(startStr + 'T00:00:00');
-    const endD = new Date(endStr + 'T00:00:00');
-    const days = Math.round((endD - startD) / 86400000) + 1;
-    if (days <= 0 || days > 365) return;
-
-    // Separador visual entre subs (só a partir da segunda)
-    if (!firstSub) {
-      allCells += `<div class="dh-cell dh-sep-inline" title="${sub.icon} ${sub.name}"></div>`;
-      totalDays++;
-    }
-    firstSub = false;
-
-    for (let i = 0; i < days; i++) {
-      const d = new Date(startD); d.setDate(d.getDate() + i);
-      const ds = d.toISOString().split('T')[0];
-      const isDone = set.has(ds);
-      const isFuture = ds > todayStr;
-      const isInactive = sub.startDate && ds < sub.startDate; // antes do início
-      const isToday = ds === todayStr;
-      if (isDone) totalDone++;
-      let cls = 'dh-cell';
-      if (isInactive) cls += ' dh-inactive-range';
-      else if (isFuture) cls += ' dh-future';
-      else if (isDone) cls += ' dh-done';
-      if (isToday) cls += ' dh-today';
-      totalDays++;
-      allCells += `<div class="${cls}" title="${sub.icon} ${sub.name}: ${ds}${isDone?' ✓':isInactive?' (antes do início)':''}">${d.getDate()}</div>`;
-    }
+    const s = sub.startDate || sub.createdAt?.split('T')[0] || todayStr;
+    const e = sub.deadline || (() => {
+      const d = new Date((sub.startDate || todayStr) + 'T00:00:00');
+      d.setDate(d.getDate() + 6);
+      return d.toISOString().split('T')[0];
+    })();
+    if (!globalStart || s < globalStart) globalStart = s;
+    if (!globalEnd   || e > globalEnd)   globalEnd   = e;
   });
 
-  if (!totalDays) return miniHeatmap28([]);
-  return _buildDeadlineBlock(allCells, totalDone, totalDays, '', true);
+  if (!globalStart || !globalEnd) return miniHeatmap28([]);
+  const startD = new Date(globalStart + 'T00:00:00');
+  const endD   = new Date(globalEnd   + 'T00:00:00');
+  const totalDays = Math.round((endD - startD) / 86400000) + 1;
+  if (totalDays <= 0 || totalDays > 365) return miniHeatmap28([]);
+
+  // Pré-computa sets de check-ins e ranges de cada sub
+  const subInfos = subsWithRange.map(sub => {
+    const s = sub.startDate || sub.createdAt?.split('T')[0] || todayStr;
+    const e = sub.deadline || (() => {
+      const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + 6);
+      return d.toISOString().split('T')[0];
+    })();
+    return { sub, start: s, end: e, set: new Set(sub.checkIns || []) };
+  });
+
+  let allCells = '';
+  let doneCount = 0, workingDays = 0;
+
+  for (let i = 0; i < totalDays; i++) {
+    const d = new Date(startD); d.setDate(d.getDate() + i);
+    const ds = d.toISOString().split('T')[0];
+    const isFuture = ds > todayStr;
+    const isToday  = ds === todayStr;
+
+    // Quais subs estão ativas nesse dia?
+    const activeSubs = subInfos.filter(si => ds >= si.start && ds <= si.end);
+    // Quais subs foram checadas nesse dia?
+    const doneSubs   = activeSubs.filter(si => si.set.has(ds));
+
+    const isWorking = activeSubs.length > 0;
+    const isDone    = doneSubs.length > 0;
+
+    if (isWorking) workingDays++;
+    if (isDone) doneCount++;
+
+    let cls = 'dh-cell';
+    if (!isWorking)      cls += ' dh-inactive-range';   // dia fora do range de qualquer sub
+    else if (isDone)     cls += ' dh-done';
+    else if (isFuture)   cls += ' dh-future';
+    // else = passado ativo não feito (padrão)
+    if (isToday) cls += ' dh-today';
+
+    const tip = activeSubs.map(si => `${si.sub.icon} ${si.sub.name}${si.set.has(ds)?' ✓':''}`).join(', ') || 'Sem atividade';
+    allCells += `<div class="${cls}" title="${tip}">${d.getDate()}</div>`;
+  }
+
+  if (!workingDays) return miniHeatmap28([]);
+  return _buildDeadlineBlock(allCells, doneCount, workingDays, '', true);
 }
 
 // ---- Streak bar com meta ----
@@ -527,7 +539,7 @@ function renderCard(goal) {
       <div class="card-top">
         <div class="card-flame-col">${categoryIcon(goal.category, s, 56, goal.customIcon)}</div>
         <div class="card-info">
-          <div class="card-category" style="color:${m.color}">${goal.customCategory || m.label}</div>
+          ${goal.customCategory && goal.customCategory !== goal.title ? `<div class="card-category" style="color:${m.color}">${goal.customCategory}</div>` : ''}
           <div class="card-title">${esc(goal.title)}</div>
           <div class="card-why">"${esc(goal.why)}"</div>
           ${durationPill(goal.duration)}
@@ -721,7 +733,8 @@ async function quickCheckin(id) {
     const g = goals.find(g => g.id === id);
     if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
     renderGoals(); loadStats();
-    showCelebration(d.streak, false, id, today());
+    const ctx = g ? { title: g.title, why: g.why } : null;
+    showCelebration(d.streak, false, id, today(), ctx);
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
   } else { showToast(d.error, 'error'); }
 }
@@ -1503,10 +1516,12 @@ async function subCheckin(goalId, subId) {
     const allDone = goal.subcategories.length > 0 &&
       goal.subcategories.every(s => s.checkedInToday);
 
+    const sub = goal.subcategories?.find(s => s.id === subId);
+    const goalCtx = { title: goal.title, why: goal.why, subName: sub?.name };
     if (allDone) {
-      setTimeout(() => showCelebration(d.parentStreak || goal.streak || d.streak, true, goalId, today()), 400);
+      setTimeout(() => showCelebration(d.parentStreak || goal.streak || d.streak, true, goalId, today(), goalCtx), 400);
     } else {
-      showCelebration(d.streak, false, goalId, today());
+      showCelebration(d.streak, false, goalId, today(), goalCtx);
     }
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
   } else { showToast(d.error, 'error'); }
@@ -1514,7 +1529,7 @@ async function subCheckin(goalId, subId) {
 
 // ---- Delete sub ----
 async function deleteSub(goalId, subId) {
-  if (!confirm('Remover esta subcategoria?')) return;
+  if (!await showConfirm('Remover esta subcategoria?', { confirmLabel: 'Remover' })) return;
   const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}`, { method:'DELETE' });
   if (r.ok) {
     const gr = await fetch(`/api/goals/${goalId}`);
@@ -1693,8 +1708,9 @@ function openEditPanel() {
   const editBtn = document.getElementById('editIconBtn');
   if (editBtn) editBtn.textContent = editingIcon || '🎯';
 
-  panel.style.display = 'block';
+  panel.style.display = 'flex';
   document.getElementById('editTitleInput').focus();
+  panel.onclick = e => { if (e.target === panel) closeEditPanel(); };
 }
 
 // Edit panel icon picker
@@ -1725,6 +1741,7 @@ function closeEditPanel() {
 
 document.getElementById('btnEditHeader').addEventListener('click', openEditPanel);
 document.getElementById('btnCancelEdit').addEventListener('click', closeEditPanel);
+document.getElementById('btnCancelEdit2').addEventListener('click', closeEditPanel);
 
 document.getElementById('btnSaveEdit').addEventListener('click', async () => {
   if (!currentDetailGoal) return;
@@ -1786,18 +1803,38 @@ function openSubEditModal(goalId, subId) {
         <option value="2h" ${sub.duration==='2h'?'selected':''}>⏱️ 2 horas</option>
         <option value="3h+" ${sub.duration==='3h+'?'selected':''}>⏱️ 3 horas ou mais</option>
       </select>
-      <div class="sub-edit-picker-label">📅 Período de ativação</div>
-      <div class="sub-date-range-row">
-        <div class="sub-date-field">
-          <label class="sub-date-lbl">Início</label>
-          <input type="date" id="subEditStart" class="sub-date-input" value="${sub.startDate || ''}">
-        </div>
-        <span class="sub-date-sep">→</span>
-        <div class="sub-date-field">
-          <label class="sub-date-lbl">Fim</label>
-          <input type="date" id="subEditEnd" class="sub-date-input" value="${sub.deadline || ''}">
+      <div class="sub-edit-picker-label">🔁 Frequência</div>
+      <div class="sub-edit-freq-row">
+        ${['daily','weekly','monthly','once'].map(f => {
+          const labels = {daily:'Diário',weekly:'Semanal',monthly:'Mensal',once:'Único'};
+          const cur = sub.frequency || 'freq:daily';
+          const isActive = cur === `freq:${f}` || (f==='daily' && !cur.startsWith('freq:weekly') && !cur.startsWith('freq:monthly') && cur !== 'freq:once' && cur !== 'freq:weekly' && cur !== 'freq:monthly');
+          return `<button type="button" class="psd-freq-btn sub-edit-freq-btn ${isActive?'active':''}" data-freq="${f}">${labels[f]}</button>`;
+        }).join('')}
+      </div>
+      <div id="subEditFreqWeekly" style="display:${(sub.frequency||'').startsWith('freq:weekly')?'':'none'}">
+        <p class="sub-date-hint">Quais dias da semana?</p>
+        <div class="weekday-btns sub-edit-weekdays">
+          ${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d,i) => {
+            const activeDays = (sub.frequency||'').startsWith('freq:weekly:') ? sub.frequency.split(':')[2].split(',') : [];
+            return `<button type="button" class="weekday-btn ${activeDays.includes(String(i))?'active':''}" data-day="${i}">${d}</button>`;
+          }).join('')}
         </div>
       </div>
+      <div id="subEditFreqMonthly" style="display:${(sub.frequency||'').startsWith('freq:monthly')?'':'none'}">
+        <p class="sub-date-hint">Dia do mês:</p>
+        <input type="number" id="subEditFreqMonthDay" class="freq-day-input" min="1" max="31" value="${(sub.frequency||'').startsWith('freq:monthly:')?(sub.frequency.split(':')[2]||'1'):'1'}">
+      </div>
+      <div class="sub-edit-picker-label">📅 Período de ativação</div>
+      <button type="button" class="psd-range-btn ${sub.startDate||sub.deadline?'datepicker-btn-active':''}" id="subEditRangeBtn">
+        ${sub.startDate && sub.deadline
+          ? `📅 ${sub.startDate.split('-').reverse().join('/')} → ${sub.deadline.split('-').reverse().join('/')}`
+          : sub.startDate ? `📅 Início: ${sub.startDate.split('-').reverse().join('/')}`
+          : sub.deadline  ? `📅 Até: ${sub.deadline.split('-').reverse().join('/')}`
+          : '📅 Selecionar período'}
+      </button>
+      <input type="hidden" id="subEditStart" value="${sub.startDate || ''}">
+      <input type="hidden" id="subEditEnd" value="${sub.deadline || ''}">
       <p class="sub-date-hint">Deixe em branco para sempre ativo</p>
       <div class="sub-edit-actions">
         <button class="btn-sm-cancel" id="btnCancelSubEdit">Cancelar</button>
@@ -1805,6 +1842,53 @@ function openSubEditModal(goalId, subId) {
       </div>
     </div>`;
   document.body.appendChild(modal);
+
+  // Wire range calendar button in edit modal
+  document.getElementById('subEditRangeBtn').addEventListener('click', function(e) {
+    e.stopPropagation();
+    const s = document.getElementById('subEditStart').value || null;
+    const en = document.getElementById('subEditEnd').value   || null;
+    openRangeCalendar(s, en, this, (s2, e2) => {
+      document.getElementById('subEditStart').value = s2 || '';
+      document.getElementById('subEditEnd').value   = e2 || '';
+      if (s2 && e2) {
+        this.textContent = `📅 ${formatCalDate(s2)} → ${formatCalDate(e2)}`;
+        this.classList.add('datepicker-btn-active');
+      } else {
+        this.textContent = '📅 Selecionar período';
+        this.classList.remove('datepicker-btn-active');
+      }
+    });
+  });
+
+  // Wire frequência buttons in edit modal
+  modal.querySelectorAll('.sub-edit-freq-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      modal.querySelectorAll('.sub-edit-freq-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.freq;
+      document.getElementById('subEditFreqWeekly').style.display  = f === 'weekly'  ? '' : 'none';
+      document.getElementById('subEditFreqMonthly').style.display = f === 'monthly' ? '' : 'none';
+    });
+  });
+  modal.querySelectorAll('.sub-edit-weekdays .weekday-btn').forEach(btn => {
+    btn.addEventListener('click', () => btn.classList.toggle('active'));
+  });
+
+  function getSubEditFrequency() {
+    const activeFreqBtn = modal.querySelector('.sub-edit-freq-btn.active');
+    const freq = activeFreqBtn ? activeFreqBtn.dataset.freq : 'daily';
+    if (freq === 'daily') return 'freq:daily';
+    if (freq === 'weekly') {
+      const days = [...modal.querySelectorAll('.sub-edit-weekdays .weekday-btn.active')].map(b => b.dataset.day).join(',');
+      return days ? `freq:weekly:${days}` : 'freq:weekly:1,2,3,4,5';
+    }
+    if (freq === 'monthly') {
+      const day = document.getElementById('subEditFreqMonthDay').value || '1';
+      return `freq:monthly:${day}`;
+    }
+    return 'freq:daily';
+  }
 
   // Wire icon picker on the preview button
   document.getElementById('subEditPreview').addEventListener('click', function(e) {
@@ -1838,6 +1922,7 @@ function openSubEditModal(goalId, subId) {
       body: JSON.stringify({
         name, icon: selectedIcon,
         duration: document.getElementById('subEditDuration').value || null,
+        frequency: getSubEditFrequency(),
         startDate: document.getElementById('subEditStart').value || null,
         deadline: document.getElementById('subEditEnd').value || null
       })
@@ -1860,26 +1945,98 @@ async function editSub(goalId, subId) {
   openSubEditModal(goalId, subId);
 }
 
-// ---- Add sub form ----
-document.getElementById('btnAddSub').addEventListener('click', () => {
-  const f = document.getElementById('addSubForm');
-  f.style.display = f.style.display === 'none' ? 'block' : 'none';
-  if (f.style.display === 'block') document.getElementById('subName').focus();
-});
-document.getElementById('btnCancelSub').addEventListener('click', () => {
-  document.getElementById('addSubForm').style.display = 'none';
+// ---- Add sub modal ----
+function resetAddSubForm() {
+  document.getElementById('addSubModal').style.display = 'none';
   document.getElementById('subName').value = '';
+  document.getElementById('subDuration').value = '';
+  document.getElementById('addSubStart').value = '';
+  document.getElementById('addSubEnd').value = '';
+  document.getElementById('addSubRangeBtn').textContent = '📅 Selecionar período';
+  document.getElementById('addSubRangeBtn').classList.remove('datepicker-btn-active');
+  document.getElementById('addSubFreqWeekly').style.display = 'none';
+  document.getElementById('addSubFreqMonthly').style.display = 'none';
+  document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach((b,i) => b.classList.toggle('active', i===0));
+  document.querySelectorAll('.add-sub-weekdays .weekday-btn').forEach(b => b.classList.remove('active'));
   _subIconVal = '📒';
   const btn = document.getElementById('subIconBtn');
   if (btn) btn.textContent = '📒';
+}
+
+function getAddSubFrequency() {
+  const activeBtn = document.querySelector('#addSubFreqRow .sub-edit-freq-btn.active');
+  const freq = activeBtn ? activeBtn.dataset.freq : 'daily';
+  if (freq === 'weekly') {
+    const days = [...document.querySelectorAll('.add-sub-weekdays .weekday-btn.active')].map(b => b.dataset.day).join(',');
+    return days ? `freq:weekly:${days}` : 'freq:weekly';
+  }
+  if (freq === 'monthly') {
+    const day = document.getElementById('addSubFreqMonthDay').value || '1';
+    return `freq:monthly:${day}`;
+  }
+  return `freq:${freq}`;
+}
+
+document.getElementById('btnAddSub').addEventListener('click', () => {
+  document.getElementById('addSubModal').style.display = 'flex';
+  document.getElementById('subName').focus();
 });
+
+document.getElementById('addSubModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('addSubModal')) resetAddSubForm();
+});
+
+// Frequency buttons in add form
+document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('addSubFreqWeekly').style.display = btn.dataset.freq === 'weekly' ? 'block' : 'none';
+    document.getElementById('addSubFreqMonthly').style.display = btn.dataset.freq === 'monthly' ? 'block' : 'none';
+  });
+});
+document.querySelectorAll('.add-sub-weekdays .weekday-btn').forEach(btn => {
+  btn.addEventListener('click', () => btn.classList.toggle('active'));
+});
+
+// Range picker button in add form
+document.getElementById('addSubRangeBtn').addEventListener('click', () => {
+  openRangeCalendar(
+    document.getElementById('addSubStart').value || null,
+    document.getElementById('addSubEnd').value || null,
+    document.getElementById('addSubRangeBtn'),
+    (start, end) => {
+      document.getElementById('addSubStart').value = start || '';
+      document.getElementById('addSubEnd').value = end || '';
+      const btn = document.getElementById('addSubRangeBtn');
+      if (start && end) {
+        btn.textContent = `📅 ${start.split('-').reverse().join('/')} → ${end.split('-').reverse().join('/')}`;
+        btn.classList.add('datepicker-btn-active');
+      } else if (start) {
+        btn.textContent = `📅 Início: ${start.split('-').reverse().join('/')}`;
+        btn.classList.add('datepicker-btn-active');
+      } else {
+        btn.textContent = '📅 Selecionar período';
+        btn.classList.remove('datepicker-btn-active');
+      }
+    }
+  );
+});
+
+document.getElementById('btnCancelSub').addEventListener('click', resetAddSubForm);
+document.getElementById('btnCancelSub2').addEventListener('click', resetAddSubForm);
+
 document.getElementById('btnSaveSub').addEventListener('click', async () => {
   const name = document.getElementById('subName').value.trim();
   const icon = document.getElementById('subIcon').value;
   if (!name || !currentDetailGoal) return;
   const duration = document.getElementById('subDuration').value;
+  const frequency = getAddSubFrequency();
+  const startDate = document.getElementById('addSubStart').value || null;
+  const deadline = document.getElementById('addSubEnd').value || null;
   const r = await fetch(`/api/goals/${currentDetailGoal.id}/subcategories`, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, icon, duration: duration || null })
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ name, icon, duration: duration || null, frequency, startDate, deadline })
   });
   const sub = await r.json();
   if (r.ok) {
@@ -1889,8 +2046,7 @@ document.getElementById('btnSaveSub').addEventListener('click', async () => {
     const idx = goals.findIndex(g => g.id === currentDetailGoal.id);
     if (idx >= 0) { goals[idx] = goal; renderGoals(); }
     renderSubs(goal);
-    document.getElementById('addSubForm').style.display = 'none';
-    document.getElementById('subName').value = '';
+    resetAddSubForm();
     showToast(`${icon} "${name}" adicionado!`, 'fire');
   } else { showToast(sub.error, 'error'); }
 });
@@ -1909,7 +2065,7 @@ document.getElementById('btnMainCheckin').addEventListener('click', async () => 
     if (idx >= 0) { goals[idx] = goal; renderGoals(); }
     populateDetail(goal);
     loadStats();
-    showCelebration(d.streak, false, currentDetailGoal.id, today());
+    showCelebration(d.streak, false, currentDetailGoal.id, today(), { title: goal.title, why: goal.why });
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
   } else { showToast(d.error, 'error'); }
 });
@@ -1930,6 +2086,10 @@ function initCreateModal() {
   _goalEmojiCurrent = null;
   document.getElementById('pendingSubsList').innerHTML = '';
   document.getElementById('pendingSubName').value = '';
+  document.getElementById('pendingSubStart').value = '';
+  document.getElementById('pendingSubEnd').value = '';
+  const rangeBtn = document.getElementById('pendingSubRangeBtn');
+  if (rangeBtn) { rangeBtn.textContent = '📅 Selecionar período'; rangeBtn.classList.remove('datepicker-btn-active'); }
   const psBtn = document.getElementById('pendingSubIconBtn');
   if (psBtn) psBtn.textContent = '📒';
   const suggest = document.getElementById('goalEmojiSuggest');
@@ -2092,6 +2252,68 @@ document.getElementById('subIconBtn').addEventListener('click', function(e) {
   });
 });
 
+// ---- Range picker para período de subcategoria (criação) ----
+document.getElementById('pendingSubRangeBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  const startVal = document.getElementById('pendingSubStart').value || null;
+  const endVal   = document.getElementById('pendingSubEnd').value   || null;
+  openRangeCalendar(startVal, endVal, this, (s, e_) => {
+    document.getElementById('pendingSubStart').value = s || '';
+    document.getElementById('pendingSubEnd').value   = e_ || '';
+    if (s && e_) {
+      this.textContent = `📅 ${formatCalDate(s)} → ${formatCalDate(e_)}`;
+      this.classList.add('datepicker-btn-active');
+    } else {
+      this.textContent = '📅 Selecionar período';
+      this.classList.remove('datepicker-btn-active');
+    }
+  });
+});
+
+// ---- Frequência de subcategoria (bloco pending-sub-dates) ----
+let _pendingSubFreq = 'daily';
+(function initPsdFreq() {
+  const container = document.querySelector('.pending-sub-dates');
+  if (!container) return;
+  container.querySelectorAll('.psd-freq-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('.psd-freq-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      _pendingSubFreq = btn.dataset.freq;
+      document.getElementById('psdFreqWeekly').style.display  = _pendingSubFreq === 'weekly'  ? '' : 'none';
+      document.getElementById('psdFreqMonthly').style.display = _pendingSubFreq === 'monthly' ? '' : 'none';
+    });
+  });
+  container.querySelectorAll('.psd-weekdays .weekday-btn').forEach(btn => {
+    btn.addEventListener('click', () => btn.classList.toggle('active'));
+  });
+})();
+
+function getPsdFrequency() {
+  const freq = _pendingSubFreq;
+  if (freq === 'daily') return 'freq:daily';
+  if (freq === 'weekly') {
+    const days = [...document.querySelectorAll('.psd-weekdays .weekday-btn.active')].map(b => b.dataset.day).join(',');
+    return days ? `freq:weekly:${days}` : 'freq:weekly:1,2,3,4,5';
+  }
+  if (freq === 'monthly') {
+    const day = document.getElementById('psdFreqMonthDay').value || '1';
+    return `freq:monthly:${day}`;
+  }
+  return 'freq:daily';
+}
+
+function resetPsdFreq() {
+  _pendingSubFreq = 'daily';
+  const container = document.querySelector('.pending-sub-dates');
+  if (container) container.querySelectorAll('.psd-freq-btn').forEach(b => b.classList.remove('active'));
+  const dailyBtn = container ? container.querySelector('.psd-freq-btn[data-freq="daily"]') : null;
+  if (dailyBtn) dailyBtn.classList.add('active');
+  document.getElementById('psdFreqWeekly').style.display = 'none';
+  document.getElementById('psdFreqMonthly').style.display = 'none';
+  document.querySelectorAll('.psd-weekdays .weekday-btn').forEach(b => b.classList.remove('active'));
+}
+
 // Pending sub icon (create modal)
 document.getElementById('pendingSubIconBtn').addEventListener('click', function(e) {
   e.stopPropagation();
@@ -2116,8 +2338,14 @@ document.getElementById('pendingSubName').addEventListener('input', function() {
 document.getElementById('btnAddPendingSub').addEventListener('click', () => {
   const name = document.getElementById('pendingSubName').value.trim();
   if (!name) return;
-  pendingSubs.push({ name, icon: _pendingSubIcon || '📒', duration: null });
+  const startDate = document.getElementById('pendingSubStart').value || null;
+  const deadline  = document.getElementById('pendingSubEnd').value   || null;
+  const frequency = getPsdFrequency();
+  pendingSubs.push({ name, icon: _pendingSubIcon || '📒', duration: null, startDate, deadline, frequency });
   document.getElementById('pendingSubName').value = '';
+  document.getElementById('pendingSubStart').value = '';
+  document.getElementById('pendingSubEnd').value = '';
+  resetPsdFreq();
   _pendingSubIcon = '📒';
   const btn = document.getElementById('pendingSubIconBtn');
   if (btn) btn.textContent = '📒';
@@ -2193,7 +2421,7 @@ document.getElementById('goalForm').addEventListener('submit', async e => {
   for (const s of pendingSubs) {
     await fetch(`/api/goals/${goal.id}/subcategories`, {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ name: s.name, icon: s.icon, duration: s.duration || null })
+      body: JSON.stringify({ name: s.name, icon: s.icon, duration: s.duration || null, startDate: s.startDate || null, deadline: s.deadline || null, frequency: s.frequency || 'freq:daily' })
     });
   }
 
@@ -2379,11 +2607,11 @@ const FALLBACK_PHRASES = [
   'Cada check-in é uma promessa cumprida com você mesmo.',
 ];
 
-async function fetchPhrase(streak, allDone = false) {
+async function fetchPhrase(streak, allDone = false, goalCtx = null) {
   try {
     const r = await fetch('/api/chat/phrase', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ streak, allDone })
+      body: JSON.stringify({ streak, allDone, goalCtx })
     });
     const d = await r.json();
     return d.phrase || FALLBACK_PHRASES[0];
@@ -2408,7 +2636,7 @@ function spawnFires(container, count = 28) {
   }
 }
 
-function showCelebration(streak, allDone = false, goalId = null, date = null) {
+function showCelebration(streak, allDone = false, goalId = null, date = null, goalCtx = null) {
   document.getElementById('igniteCelebration')?.remove();
   Mascot.streak();
 
@@ -2437,7 +2665,7 @@ function showCelebration(streak, allDone = false, goalId = null, date = null) {
   document.body.appendChild(el);
   spawnFires(document.getElementById('celFires'));
 
-  fetchPhrase(streak, allDone).then(p => {
+  fetchPhrase(streak, allDone, goalCtx).then(p => {
     const ph = document.getElementById('celPhrase');
     if (ph) ph.textContent = `"${p}"`;
   });
@@ -2472,8 +2700,14 @@ function showCelebration(streak, allDone = false, goalId = null, date = null) {
 const MONTHS_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let _calTarget = null; // { hiddenId, btnId, clearId, onChange }
 let _calDate = new Date();
+// Range mode state
+let _calRangeMode = false;
+let _calRangeStart = null; // 'YYYY-MM-DD'
+let _calRangeEnd = null;   // 'YYYY-MM-DD'
+let _calRangeOnSave = null; // fn(start, end)
 
 function openCalendar(hiddenId, btnId, clearId, onChange) {
+  _calRangeMode = false; _calRangeStart = null; _calRangeEnd = null; _calRangeOnSave = null;
   _calTarget = { hiddenId, btnId, clearId, onChange };
   const val = document.getElementById(hiddenId)?.value;
   _calDate = val ? new Date(val + 'T12:00:00') : new Date();
@@ -2491,15 +2725,14 @@ function calOutsideClick(e) {
   }
   const inner = pop.querySelector('.cal-inner');
   if (inner && !inner.contains(e.target)) {
-    pop.style.display = 'none';
-    document.removeEventListener('click', calOutsideClick, true);
+    closeCalendar();
   }
 }
 function renderCalendar() {
   const year = _calDate.getFullYear();
   const month = _calDate.getMonth();
   document.getElementById('calMonthLabel').textContent = `${MONTHS_PT[month]} ${year}`;
-  const selectedVal = document.getElementById(_calTarget.hiddenId)?.value;
+  const selectedVal = _calRangeMode ? null : document.getElementById(_calTarget?.hiddenId)?.value;
   const todayStr = today();
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -2508,14 +2741,20 @@ function renderCalendar() {
   for (let d = 1; d <= daysInMonth; d++) {
     const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const isToday = ds === todayStr;
-    const isSelected = ds === selectedVal;
     const isPast = ds < todayStr;
-    const inRange = selectedVal && ds > todayStr && ds < selectedVal;
     let cls = 'cal-day';
     if (isToday) cls += ' cal-today';
-    if (isSelected) cls += ' cal-selected';
     if (isPast) cls += ' cal-past';
-    if (inRange) cls += ' cal-in-range';
+    if (_calRangeMode) {
+      const s = _calRangeStart, e = _calRangeEnd;
+      if (ds === s) cls += ' cal-range-start' + (e ? ' cal-range-edge' : ' cal-selected');
+      else if (ds === e) cls += ' cal-range-end cal-range-edge';
+      else if (s && e && ds > s && ds < e) cls += ' cal-in-range';
+      else if (s && !e && ds === s) cls += ' cal-selected';
+    } else {
+      if (ds === selectedVal) cls += ' cal-selected';
+      if (selectedVal && ds > todayStr && ds < selectedVal) cls += ' cal-in-range';
+    }
     html += `<button type="button" class="${cls}" data-date="${ds}">${d}</button>`;
   }
   document.getElementById('calGrid').innerHTML = html;
@@ -2523,10 +2762,22 @@ function renderCalendar() {
     b.addEventListener('click', () => selectCalDate(b.dataset.date));
   });
 
-  // Resumo de dias selecionados
+  // Resumo
   const summary = document.getElementById('calSummary');
   if (summary) {
-    if (selectedVal && selectedVal > todayStr) {
+    if (_calRangeMode) {
+      if (_calRangeStart && _calRangeEnd) {
+        const diff = Math.round((new Date(_calRangeEnd) - new Date(_calRangeStart)) / 86400000);
+        summary.textContent = `📅 ${formatCalDate(_calRangeStart)} → ${formatCalDate(_calRangeEnd)} · ${diff} dia${diff!==1?'s':''}`;
+        summary.style.display = 'block';
+      } else if (_calRangeStart) {
+        summary.textContent = `📅 Início: ${formatCalDate(_calRangeStart)} · Clique no dia final`;
+        summary.style.display = 'block';
+      } else {
+        summary.textContent = 'Clique no dia de início';
+        summary.style.display = 'block';
+      }
+    } else if (selectedVal && selectedVal > todayStr) {
       const diff = Math.round((new Date(selectedVal) - new Date(todayStr)) / 86400000);
       summary.textContent = `🔥 ${diff} dia${diff !== 1 ? 's' : ''} · ${formatCalDate(todayStr)} ↑ ${formatCalDate(selectedVal)}`;
       summary.style.display = 'block';
@@ -2534,8 +2785,37 @@ function renderCalendar() {
       summary.style.display = 'none';
     }
   }
+
+  // Botão salvar
+  const saveBtn = document.getElementById('calSaveBtn');
+  if (saveBtn) {
+    if (_calRangeMode) {
+      saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
+      saveBtn.textContent = 'Confirmar';
+    }
+  }
 }
+
 function selectCalDate(ds) {
+  if (_calRangeMode) {
+    if (!_calRangeStart || (_calRangeStart && _calRangeEnd)) {
+      // Reset: start new range
+      _calRangeStart = ds;
+      _calRangeEnd = null;
+    } else if (ds === _calRangeStart) {
+      // Click same day twice = start only (single day)
+      _calRangeEnd = ds;
+    } else if (ds < _calRangeStart) {
+      // Clicked before start = new start
+      _calRangeStart = ds;
+      _calRangeEnd = null;
+    } else {
+      // Set end
+      _calRangeEnd = ds;
+    }
+    renderCalendar();
+    return;
+  }
   if (!_calTarget) return;
   const hidden = document.getElementById(_calTarget.hiddenId);
   const btn = document.getElementById(_calTarget.btnId);
@@ -2543,12 +2823,26 @@ function selectCalDate(ds) {
   if (hidden) hidden.value = ds;
   if (btn) { btn.textContent = formatCalDate(ds); btn.classList.add('datepicker-btn-active'); }
   if (clr) clr.style.display = 'inline-flex';
-  // Mostra botão Salvar no calendário
   const saveBtn = document.getElementById('calSaveBtn');
   if (saveBtn) saveBtn.style.display = 'inline-flex';
-  // Re-render para mostrar o range selecionado
   renderCalendar();
   if (_calTarget?.onChange) _calTarget.onChange(ds);
+}
+
+function openRangeCalendar(startVal, endVal, _anchorEl, onSave) {
+  _calRangeMode = true;
+  _calRangeStart = startVal || null;
+  _calRangeEnd = endVal || null;
+  _calRangeOnSave = onSave;
+  _calDate = startVal ? new Date(startVal + 'T12:00:00') : new Date();
+  _calTarget = null;
+  const pop = document.getElementById('calPopup');
+  pop.style.display = 'flex';
+  const saveBtn = document.getElementById('calSaveBtn');
+  saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
+  saveBtn.textContent = 'Confirmar';
+  renderCalendar();
+  setTimeout(() => document.addEventListener('click', calOutsideClick, true), 50);
 }
 function clearCalDate(hiddenId, btnId, clearId, onChange) {
   const hidden = document.getElementById(hiddenId);
@@ -2570,10 +2864,28 @@ document.getElementById('calNext').addEventListener('click', e => { e.stopPropag
 function closeCalendar() {
   document.getElementById('calPopup').style.display = 'none';
   document.removeEventListener('click', calOutsideClick, true);
+  if (_calRangeMode) { _calRangeMode = false; _calRangeStart = null; _calRangeEnd = null; _calRangeOnSave = null; }
 }
 document.getElementById('calTodayBtn').addEventListener('click', e => { e.stopPropagation(); selectCalDate(today()); });
-document.getElementById('calClearBtn').addEventListener('click', e => { e.stopPropagation(); if(_calTarget) clearCalDate(_calTarget.hiddenId,_calTarget.btnId,_calTarget.clearId,_calTarget.onChange); document.getElementById('calSaveBtn').style.display='none'; closeCalendar(); });
-document.getElementById('calSaveBtn').addEventListener('click', e => { e.stopPropagation(); closeCalendar(); document.getElementById('calSaveBtn').style.display='none'; });
+document.getElementById('calClearBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (_calRangeMode) {
+    if (_calRangeOnSave) _calRangeOnSave(null, null);
+    closeCalendar();
+  } else {
+    if (_calTarget) clearCalDate(_calTarget.hiddenId, _calTarget.btnId, _calTarget.clearId, _calTarget.onChange);
+    document.getElementById('calSaveBtn').style.display = 'none';
+    closeCalendar();
+  }
+});
+document.getElementById('calSaveBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (_calRangeMode && _calRangeStart && _calRangeEnd) {
+    if (_calRangeOnSave) _calRangeOnSave(_calRangeStart, _calRangeEnd);
+  }
+  closeCalendar();
+  document.getElementById('calSaveBtn').style.display = 'none';
+});
 
 // Wire up buttons
 document.getElementById('goalDeadlineBtn').addEventListener('click', e => { e.stopPropagation(); openCalendar('goalDeadline','goalDeadlineBtn','goalDeadlineClear',null); });
@@ -2702,6 +3014,29 @@ document.getElementById('reportOverlay').addEventListener('click', e => { if (e.
 document.querySelectorAll('.report-tab').forEach(t => t.addEventListener('click', () => openReport(t.dataset.type)));
 document.getElementById('btnOpenReport').addEventListener('click', () => openReport(_reportType));
 
+// ---- Custom confirm dialog ----
+function showConfirm(message, { confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = true } = {}) {
+  return new Promise(resolve => {
+    document.getElementById('igniteConfirmOverlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'igniteConfirmOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px);animation:fadeIn .15s ease';
+    overlay.innerHTML = `
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:24px 24px 20px;width:100%;max-width:360px;box-shadow:0 12px 48px rgba(0,0,0,.7);animation:popIn .2s cubic-bezier(.34,1.56,.64,1)">
+        <p style="color:var(--text1);font-size:15px;font-weight:600;margin:0 0 20px;line-height:1.5">${esc(message)}</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button id="igConfirmCancel" style="background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:10px;color:var(--text2);font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:all .15s">${esc(cancelLabel)}</button>
+          <button id="igConfirmOk" style="background:${danger?'linear-gradient(135deg,#ef4444,#dc2626)':'linear-gradient(135deg,var(--flame1),var(--ember))'};border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;padding:9px 18px;cursor:pointer;box-shadow:0 2px 10px rgba(${danger?'239,68,68':'255,107,0'},.4);transition:all .15s">${esc(confirmLabel)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = val => { overlay.remove(); resolve(val); };
+    overlay.querySelector('#igConfirmOk').addEventListener('click', () => close(true));
+    overlay.querySelector('#igConfirmCancel').addEventListener('click', () => close(false));
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(false); });
+  });
+}
+
 // ---- Toast ----
 function showMlPicker(onConfirm) {
   const existing = document.getElementById('mlPickerOverlay');
@@ -2789,18 +3124,23 @@ function loadActiveCategories() {
 }
 function saveActiveCategories(cats) { localStorage.setItem('igniteActiveCategories', JSON.stringify(cats)); }
 
+function loadCustomCategories() {
+  try { return JSON.parse(localStorage.getItem('igniteCustomCategories') || '[]'); } catch { return []; }
+}
+function saveCustomCategories(cats) { localStorage.setItem('igniteCustomCategories', JSON.stringify(cats)); }
+function allCategories() { return [...PRESET_CATEGORIES, ...loadCustomCategories()]; }
+
 function loadCheckItems() {
   const active = loadActiveCategories();
   const extra = (() => { try { return JSON.parse(localStorage.getItem('igniteCheckItemsExtra')||'[]'); } catch { return []; } })();
   const items = [];
   active.forEach(name => {
-    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    const cat = allCategories().find(c => c.name === name);
     if (cat) cat.items.forEach(it => items.push({ ...it, group: name, type: it.type || 'check' }));
   });
   return [...items, ...extra];
 }
 function saveCheckItems(items) {
-  // só salva itens extras (não-preset)
   const presetIds = new Set(PRESET_CATEGORIES.flatMap(c => c.items.map(i => i.id)));
   localStorage.setItem('igniteCheckItemsExtra', JSON.stringify(items.filter(i => !presetIds.has(i.id))));
 }
@@ -2836,7 +3176,7 @@ function getGroupMeta(group) {
   const meta = loadGroupMeta();
   if (meta[group]) return meta[group];
   // usar preset como default
-  const preset = PRESET_CATEGORIES.find(c => c.name === group);
+  const preset = allCategories().find(c => c.name === group);
   if (preset) return { type: preset.type, goal: preset.goal };
   return GROUP_TYPE_DEFAULTS[group] || { type: 'generic', goal: 0 };
 }
@@ -2979,9 +3319,9 @@ function _openCheckEditModal_UNUSED() {
       });
     });
     document.querySelectorAll('.btn-del-group').forEach(b => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const grp = b.dataset.group;
-        if (!confirm(`Excluir todos os itens do grupo "${grp}"?`)) return;
+        if (!await showConfirm(`Excluir todos os itens do grupo "${grp}"?`, { confirmLabel: 'Excluir' })) return;
         const cur2 = loadCheckItems().filter(i => i.group !== grp);
         saveCheckItems(cur2);
         renderList();
@@ -3064,35 +3404,64 @@ function _openCheckEditModal_UNUSED() {
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
 }
 
+const CUSTOM_CAT_COLORS = ['#f97316','#8b5cf6','#ec4899','#06b6d4','#10b981','#eab308','#ef4444','#3b82f6'];
+const CUSTOM_CAT_ICONS  = ['⭐','🏆','💡','🎯','📝','🧘','💪','🎨','🎵','🌱','🔥','💊','📚','🏃','🛌','💧','🌟','🧠','❤️','🎮'];
+
 function openCategoryPicker() {
   const active = new Set(loadActiveCategories());
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.85);display:flex;align-items:flex-end;justify-content:center;';
   const sheet = document.createElement('div');
-  sheet.style.cssText = 'background:#0f0f18;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:20px 20px 44px;border-top:1px solid rgba(255,255,255,.1);max-height:85vh;overflow-y:auto;';
+  sheet.style.cssText = 'background:#0f0f18;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:20px 20px 44px;border-top:1px solid rgba(255,255,255,.1);max-height:90vh;overflow-y:auto;';
+
+  let newIcon = '⭐';
+  let newColor = CUSTOM_CAT_COLORS[0];
+
   sheet.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
       <span style="font-size:17px;font-weight:800;color:#fff">Adicionar categoria</span>
       <button id="cpClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✕</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>`;
+    <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>
+
+    <div style="margin-top:20px;border-top:1px solid rgba(255,255,255,.08);padding-top:18px">
+      <div style="font-size:13px;font-weight:700;color:rgba(255,255,255,.5);letter-spacing:.5px;text-transform:uppercase;margin-bottom:14px">Criar nova categoria</div>
+      <div style="display:flex;gap:10px;margin-bottom:12px">
+        <button id="cpIconBtn" style="width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.12);font-size:24px;cursor:pointer;flex-shrink:0">${newIcon}</button>
+        <input id="cpNewName" placeholder="Nome da categoria" maxlength="30" style="flex:1;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.12);border-radius:12px;padding:0 14px;color:#fff;font-size:15px;font-family:inherit;outline:none">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="cpColorRow">
+        ${CUSTOM_CAT_COLORS.map(c=>`<button class="cp-color-swatch" data-color="${c}" style="width:28px;height:28px;border-radius:50%;background:${c};border:2.5px solid ${c===newColor?'#fff':'transparent'};cursor:pointer;transition:border .15s;flex-shrink:0"></button>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" id="cpIconRow">
+        ${CUSTOM_CAT_ICONS.map(i=>`<button class="cp-icon-pick" data-icon="${i}" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);font-size:18px;cursor:pointer;transition:all .15s;display:none">${i}</button>`).join('')}
+      </div>
+      <button id="cpCreateBtn" style="width:100%;background:linear-gradient(135deg,#ff6b00,#ff9500);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;padding:12px;cursor:pointer;letter-spacing:.3px;box-shadow:0 2px 12px rgba(255,107,0,.4)">+ Criar categoria</button>
+    </div>`;
+
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
 
   function renderList() {
-    document.getElementById('cpList').innerHTML = PRESET_CATEGORIES.map(cat => {
+    const customs = loadCustomCategories();
+    const all = [...PRESET_CATEGORIES, ...customs];
+    sheet.querySelector('#cpList').innerHTML = all.map(cat => {
       const on = active.has(cat.name);
+      const typeLabel = {food:'Kcal · refeições',sleep:'Horas dormidas',exercise:'Cronômetro',water:'Ingestão de água',generic:'Check diário'}[cat.type] || 'Check diário';
+      const isCustom = !PRESET_CATEGORIES.find(p => p.name === cat.name);
       return `<div class="cp-row" data-name="${cat.name}" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:${on?cat.color+'18':'rgba(255,255,255,.04)'};border:1.5px solid ${on?cat.color+'55':'rgba(255,255,255,.07)'};cursor:pointer;transition:all .2s">
         <span style="font-size:26px;min-width:32px;text-align:center">${cat.icon}</span>
         <div style="flex:1">
-          <div style="font-weight:700;color:#fff;font-size:15px">${cat.name}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">${{food:'Kcal · refeições',sleep:'Horas dormidas',exercise:'Cronômetro',water:'Ingestão de água',generic:'Checks diários'}[cat.type]||''}</div>
+          <div style="font-weight:700;color:#fff;font-size:15px">${cat.name}${isCustom?` <span style="font-size:10px;background:rgba(255,255,255,.1);padding:2px 7px;border-radius:20px;color:rgba(255,255,255,.45);font-weight:600">CUSTOM</span>`:''}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">${typeLabel}</div>
         </div>
+        ${isCustom?`<button class="cp-del-custom" data-name="${cat.name}" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);border-radius:8px;color:#f87171;font-size:12px;font-weight:700;padding:4px 8px;cursor:pointer;margin-right:8px;flex-shrink:0">🗑</button>`:''}
         <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${on?cat.color:'rgba(255,255,255,.2)'};background:${on?cat.color:'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .2s">${on?'✔':''}</div>
       </div>`;
     }).join('');
-    document.querySelectorAll('.cp-row').forEach(row => {
-      row.addEventListener('click', () => {
+    sheet.querySelectorAll('.cp-row').forEach(row => {
+      row.addEventListener('click', e => {
+        if (e.target.closest('.cp-del-custom')) return;
         const name = row.dataset.name;
         if (active.has(name)) active.delete(name); else active.add(name);
         saveActiveCategories([...active]);
@@ -3100,10 +3469,67 @@ function openCategoryPicker() {
         renderCheckDaily();
       });
     });
+    sheet.querySelectorAll('.cp-del-custom').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const name = btn.dataset.name;
+        active.delete(name);
+        saveActiveCategories([...active]);
+        const customs2 = loadCustomCategories().filter(c => c.name !== name);
+        saveCustomCategories(customs2);
+        renderList();
+        renderCheckDaily();
+      });
+    });
   }
+
+  // Icon picker toggle
+  let iconPickerOpen = false;
+  sheet.querySelector('#cpIconBtn').addEventListener('click', () => {
+    iconPickerOpen = !iconPickerOpen;
+    sheet.querySelectorAll('.cp-icon-pick').forEach(b => b.style.display = iconPickerOpen ? 'flex' : 'none');
+  });
+  sheet.querySelectorAll('.cp-icon-pick').forEach(btn => {
+    btn.addEventListener('click', () => {
+      newIcon = btn.dataset.icon;
+      sheet.querySelector('#cpIconBtn').textContent = newIcon;
+      iconPickerOpen = false;
+      sheet.querySelectorAll('.cp-icon-pick').forEach(b => b.style.display = 'none');
+    });
+  });
+
+  // Color picker
+  sheet.querySelectorAll('.cp-color-swatch').forEach(btn => {
+    btn.addEventListener('click', () => {
+      newColor = btn.dataset.color;
+      sheet.querySelectorAll('.cp-color-swatch').forEach(b => b.style.border = `2.5px solid ${b.dataset.color === newColor ? '#fff' : 'transparent'}`);
+    });
+  });
+
+  // Create button
+  sheet.querySelector('#cpCreateBtn').addEventListener('click', () => {
+    const nameVal = sheet.querySelector('#cpNewName').value.trim();
+    if (!nameVal) { sheet.querySelector('#cpNewName').style.borderColor='#ef4444'; return; }
+    if (allCategories().find(c => c.name === nameVal)) { sheet.querySelector('#cpNewName').style.borderColor='#ef4444'; return; }
+    const slug = nameVal.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-]/g,'') + '_' + Date.now();
+    const newCat = { name: nameVal, icon: newIcon, color: newColor, type: 'generic', items: [{id: slug, icon: newIcon, label: nameVal}] };
+    const customs = loadCustomCategories();
+    customs.push(newCat);
+    saveCustomCategories(customs);
+    active.add(nameVal);
+    saveActiveCategories([...active]);
+    sheet.querySelector('#cpNewName').value = '';
+    sheet.querySelector('#cpNewName').style.borderColor = 'rgba(255,255,255,.12)';
+    newIcon = '⭐'; newColor = CUSTOM_CAT_COLORS[0];
+    sheet.querySelector('#cpIconBtn').textContent = newIcon;
+    sheet.querySelectorAll('.cp-color-swatch').forEach(b => b.style.border = `2.5px solid ${b.dataset.color === newColor ? '#fff' : 'transparent'}`);
+    renderList();
+    renderCheckDaily();
+  });
+
   renderList();
   overlay.addEventListener('click', e => { if(e.target===overlay) overlay.remove(); });
-  document.getElementById('cpClose').addEventListener('click', () => overlay.remove());
+  sheet.querySelector('#cpClose').addEventListener('click', () => overlay.remove());
 }
 
 function renderCheckDaily() {
@@ -3115,7 +3541,7 @@ function renderCheckDaily() {
   const data = loadCheckData();
   let totalItems = 0, doneItems = 0;
   active.forEach(name => {
-    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    const cat = allCategories().find(c => c.name === name);
     if (!cat) return;
     cat.items.forEach(it => {
       totalItems++;
@@ -3154,7 +3580,7 @@ function renderCheckDaily() {
   container.appendChild(grid);
 
   active.forEach(name => {
-    const cat = PRESET_CATEGORIES.find(c => c.name === name);
+    const cat = allCategories().find(c => c.name === name);
     if (!cat) return;
 
     // compute progress
@@ -3207,7 +3633,7 @@ function renderCheckDaily() {
 }
 
 function openDeleteCategoryPopup(name) {
-  const cat = PRESET_CATEGORIES.find(c => c.name === name);
+  const cat = allCategories().find(c => c.name === name);
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;';
   overlay.innerHTML = `
@@ -3236,7 +3662,7 @@ function _cleanupDetailTimer(name) {
 }
 
 function openCategoryDetail(name) {
-  const cat = PRESET_CATEGORIES.find(c => c.name === name);
+  const cat = allCategories().find(c => c.name === name);
   if (!cat) return;
   const meta = getGroupMeta(name);
   const data = loadCheckData();
@@ -3295,21 +3721,39 @@ function openCategoryDetail(name) {
       const goal = curMeta.goal || 8;
       const stored = getGroupValue(name);
       const hrs = stored ? (stored/60).toFixed(1) : null;
+      const pct = stored ? Math.min(100, Math.round((stored/(goal*60))*100)) : 0;
+      const sleepEmoji = !stored ? '😴' : pct >= 100 ? '🌟' : pct >= 75 ? '😊' : pct >= 50 ? '😐' : '😪';
+      const savedFrom = localStorage.getItem(`__sleepFrom_${today()}`) || '22:00';
+
       widgetHtml = `
-        <div class="cat-detail-widget">
-          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">😴 ${hrs ? hrs+'h' : '—'} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal}h meta</span></div>
-          ${stored?`<div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;"><div style="height:100%;width:${Math.min(100,Math.round((stored/(goal*60))*100))}%;background:${cat.color};border-radius:99px;"></div></div>`:''}
-          <div style="margin-top:12px;">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-              <span style="font-size:12px;color:rgba(255,255,255,.35);">Dormiu</span>
-              <input type="time" id="cdSleepFrom" value="22:00" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;font-size:13px;width:88px;">
-              <span style="font-size:12px;color:rgba(255,255,255,.35);">Acordou</span>
-              <input type="time" id="cdSleepTo" readonly style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.6);border-radius:8px;padding:5px 8px;font-size:13px;width:88px;cursor:default;" placeholder="auto">
+        <div class="cat-detail-widget sleep-widget">
+          <div class="sleep-hero">
+            <span class="sleep-hero-emoji">${sleepEmoji}</span>
+            <div>
+              <div class="sleep-hero-val" style="color:${cat.color}">${hrs ? hrs+'h' : '—'}</div>
+              <div class="sleep-hero-meta">/ ${goal}h meta</div>
             </div>
           </div>
-          <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (horas):</span>
-            <input id="cdGoalInput" type="number" min="1" max="24" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:60px;font-size:13px;">
+          <div class="sleep-bar-wrap">
+            <div class="sleep-bar-fill" style="width:${pct}%;background:${cat.color}"></div>
+          </div>
+          <div class="sleep-inputs-row">
+            <div class="sleep-input-block">
+              <label class="sleep-input-lbl">🌙 Dormiu</label>
+              <input id="cdSleepFrom" class="sleep-time-input" type="text" inputmode="numeric" maxlength="5" placeholder="22:00" value="${savedFrom}">
+            </div>
+            <div class="sleep-input-sep">→</div>
+            <div class="sleep-input-block">
+              <label class="sleep-input-lbl">☀️ Acordou</label>
+              <div class="sleep-wake-display" id="cdSleepWake">—</div>
+            </div>
+          </div>
+          <div class="sleep-goal-row">
+            <label class="sleep-goal-lbl">🎯 Meta</label>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input id="cdGoalInput" class="sleep-time-input" type="number" min="1" max="24" value="${goal}" style="width:56px">
+              <span style="font-size:13px;color:rgba(255,255,255,.4)">horas</span>
+            </div>
           </div>
           ${groupSparkline(name, goal*60)}
         </div>`;
@@ -3381,11 +3825,13 @@ function openCategoryDetail(name) {
   function attachEvents() {
     document.getElementById('cdClose')?.addEventListener('click', () => { _cleanupDetailTimer(name); overlay.remove(); });
 
-    // salva meta ao sair do campo
-    document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
-      const v = parseInt(document.getElementById('cdGoalInput')?.value);
-      if (v > 0) { setGroupMeta(name, { goal: v }); rerender(); renderCheckDaily(); }
-    });
+    // salva meta ao sair do campo (food/exercise/water — sleep tem handler próprio)
+    if (cat.type !== 'sleep') {
+      document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
+        const v = parseInt(document.getElementById('cdGoalInput')?.value);
+        if (v > 0) { setGroupMeta(name, { goal: v }); rerender(); renderCheckDaily(); }
+      });
+    }
 
     // exercise — countdown timer
     document.getElementById('cdTimerToggle')?.addEventListener('click', () => {
@@ -3427,34 +3873,41 @@ function openCategoryDetail(name) {
       setGroupValue(name, 0); rerender(); renderCheckDaily();
     });
 
-    // sleep — auto-calculate wake time from sleep time + goal (sem closures stale)
-    function calcWakeTime() {
-      const fromEl = document.getElementById('cdSleepFrom');
-      const toEl = document.getElementById('cdSleepTo');
-      if (!fromEl || !fromEl.value) return;
-      const goalH = parseInt(document.getElementById('cdGoalInput')?.value) || (getGroupMeta(name).goal || 8);
-      const [h, m] = fromEl.value.split(':').map(Number);
-      const totalMins = h * 60 + m + goalH * 60;
-      const wakeH = Math.floor(totalMins / 60) % 24;
-      const wakeM = totalMins % 60;
-      if (toEl) toEl.value = `${String(wakeH).padStart(2,'0')}:${String(wakeM).padStart(2,'0')}`;
+    // sleep — inputs de texto HH:MM
+    function parseSleepTime(val) {
+      const clean = (val||'').replace(/[^\d:]/g,'');
+      const parts = clean.includes(':') ? clean.split(':') : [clean.slice(0,2), clean.slice(2,4)];
+      const h = parseInt(parts[0]) || 0, m = parseInt(parts[1]) || 0;
+      return { h: Math.min(23,h), m: Math.min(59,m) };
     }
-    document.getElementById('cdSleepFrom')?.addEventListener('input', calcWakeTime);
-    calcWakeTime();
-
-    // salva sono ao confirmar hora
-    document.getElementById('cdSleepFrom')?.addEventListener('change', () => {
-      calcWakeTime();
-      const from = document.getElementById('cdSleepFrom')?.value;
-      const to = document.getElementById('cdSleepTo')?.value;
-      if (from && to) {
-        const [h1,m1] = from.split(':').map(Number);
-        const [h2,m2] = to.split(':').map(Number);
-        let mins = (h2*60+m2)-(h1*60+m1); if(mins<0)mins+=24*60;
-        setGroupValue(name, mins);
-        rerender(); renderCheckDaily();
-      }
+    function calcSleep() {
+      const fromEl = document.getElementById('cdSleepFrom');
+      const wakeEl = document.getElementById('cdSleepWake');
+      const goalEl = document.getElementById('cdGoalInput');
+      if (!fromEl) return;
+      const { h, m } = parseSleepTime(fromEl.value);
+      const goalH = parseFloat(goalEl?.value) || (getGroupMeta(name).goal || 8);
+      const sleepMins = h * 60 + m;
+      const wakeMins  = (sleepMins + Math.round(goalH * 60)) % (24 * 60);
+      const wH = Math.floor(wakeMins / 60), wM = wakeMins % 60;
+      if (wakeEl) wakeEl.textContent = `${String(wH).padStart(2,'0')}:${String(wM).padStart(2,'0')}`;
+      const fromStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      localStorage.setItem(`__sleepFrom_${today()}`, fromStr);
+      setGroupValue(name, Math.round(goalH * 60));
+      renderCheckDaily();
+    }
+    // formata ao sair do campo
+    document.getElementById('cdSleepFrom')?.addEventListener('blur', function() {
+      const { h, m } = parseSleepTime(this.value);
+      this.value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      calcSleep(); rerender();
     });
+    document.getElementById('cdSleepFrom')?.addEventListener('input', calcSleep);
+    document.getElementById('cdGoalInput')?.addEventListener('change', () => {
+      const v = parseFloat(document.getElementById('cdGoalInput')?.value);
+      if (v > 0) { setGroupMeta(name, { goal: v }); calcSleep(); rerender(); }
+    });
+    calcSleep();
 
     // water
     document.getElementById('cdWaterMinus')?.addEventListener('click', () => {
@@ -3568,11 +4021,20 @@ const GROUND_STEPS = [
   { num: 1, sense: '👅 Paladar', prompt: 'Perceba <strong>1 sabor</strong> na sua boca <strong>agora</strong>', examples: 'Ex: o gosto de água, de café, o sabor neutro da boca' },
 ];
 
-const SOS_LEVEL_MSGS = {
-  low:  'Você está um pouco agitado. Respiração e ancoragem vão ajudar.',
-  mid:  'A ansiedade está presente. Vamos trabalhar com ela juntos — com calma.',
-  high: 'Crise intensa. Foque só na respiração agora. Um segundo de cada vez.',
-};
+// Escala: 10 = ótimo, 1 = crise
+const SOS_LEVEL_DATA = [
+  null, // índice 0 não usado
+  { emoji:'😰', label:'Crise',         color:'#f87171', tier:'crisis', msg:'Você está em crise. Vamos focar só na respiração agora — um segundo de cada vez.' },
+  { emoji:'😨', label:'Muito mal',     color:'#f87171', tier:'crisis', msg:'Está muito difícil. A respiração guiada vai ajudar a sair desse estado agora.' },
+  { emoji:'😟', label:'Mal',           color:'#fb923c', tier:'bad',    msg:'Está pesado. Vamos descarregar o que está na cabeça e encontrar um ponto de apoio.' },
+  { emoji:'😔', label:'Baixo',         color:'#fb923c', tier:'bad',    msg:'Energia baixa. Uma pequena ação já muda o estado — sem pressão.' },
+  { emoji:'😐', label:'Regular',       color:'#fbbf24', tier:'mid',    msg:'Neutro. Pode ser um bom momento para clarear o que realmente importa hoje.' },
+  { emoji:'🙂', label:'Ok',            color:'#fbbf24', tier:'mid',    msg:'Razoável. Que tal definir o próximo passo mínimo e ganhar um pouco de tração?' },
+  { emoji:'😊', label:'Bem',           color:'#4ade80', tier:'good',   msg:'Você está bem! Aproveite para avançar com intenção no que importa.' },
+  { emoji:'😄', label:'Muito bem',     color:'#4ade80', tier:'good',   msg:'Ótimo estado! É hora de agir no que realmente importa hoje.' },
+  { emoji:'🤩', label:'Excelente',     color:'#34d399', tier:'great',  msg:'Energia alta — bora! Use esse estado para atacar o que mais importa.' },
+  { emoji:'🔥', label:'No limite top', color:'#ff6b00', tier:'great',  msg:'Você está em chamas! Momento perfeito para ir fundo no objetivo mais importante.' },
+];
 
 function initSos() {
   if (_sosInited) return;
@@ -3626,31 +4088,58 @@ function initSos() {
       document.querySelectorAll('.sos-lvl').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       _sosLevel = parseInt(btn.dataset.lvl);
+      const data = SOS_LEVEL_DATA[_sosLevel];
+      if (!data) return;
+
+      // Popup animado de feedback
+      showSosLevelPopup(btn, data);
+
+      // Atualiza desc e sugestão abaixo
       const desc = document.getElementById('sosLevelDesc');
-      const sug = document.getElementById('sosSuggestion');
-      if (_sosLevel <= 3) {
-        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.low}`;
-        desc.style.color = '#4ade80';
-        sug.style.display = '';
+      const sug  = document.getElementById('sosSuggestion');
+      desc.textContent = `${data.emoji} ${data.label} — ${data.msg}`;
+      desc.style.color = data.color;
+      sug.style.display = '';
+
+      if (data.tier === 'great' || data.tier === 'good') {
+        sug.innerHTML = `<span class="sug-icon">🎯</span> Aproveite — veja <strong>O que realmente importa hoje</strong> ou dê o <strong>Próximo passo mínimo</strong>.`;
+        sug.className = 'sos-suggestion sug-low';
+      } else if (data.tier === 'mid') {
         sug.innerHTML = `<span class="sug-icon">💪</span> Que tal o <strong>Próximo passo mínimo</strong> ou verificar <strong>O que realmente importa hoje</strong>?`;
         sug.className = 'sos-suggestion sug-low';
-      } else if (_sosLevel <= 6) {
-        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.mid}`;
-        desc.style.color = '#fbbf24';
-        sug.style.display = '';
-        sug.innerHTML = `<span class="sug-icon">💪</span> Sugerimos começar pelo <strong>Descarregar a cabeça</strong> ou <strong>Casa no mínimo viável</strong>.`;
+        openSosCard('minstep');
+      } else if (data.tier === 'bad') {
+        sug.innerHTML = `<span class="sug-icon">🧠</span> Sugerimos <strong>Descarregar a cabeça</strong> ou <strong>Casa no mínimo viável</strong>.`;
         sug.className = 'sos-suggestion sug-mid';
         openSosCard('braindump');
       } else {
-        desc.textContent = `Nível ${_sosLevel} — ${SOS_LEVEL_MSGS.high}`;
-        desc.style.color = '#f87171';
-        sug.style.display = '';
-        sug.innerHTML = `<span class="sug-icon">🚗</span> Nível alto. Respira primeiro — a <strong>Respiração guiada</strong> ou <strong>Ancoragem</strong> vão ajudar agora.`;
+        sug.innerHTML = `<span class="sug-icon">🫁</span> Respira primeiro — a <strong>Respiração guiada</strong> ou <strong>Ancoragem</strong> vão ajudar agora.`;
         sug.className = 'sos-suggestion sug-high';
         openSosCard('breath');
       }
     });
   });
+
+function showSosLevelPopup(anchorBtn, data) {
+  let pop = document.getElementById('sosLevelPopup');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'sosLevelPopup';
+    pop.className = 'sos-lvl-popup';
+    document.body.appendChild(pop);
+  }
+  pop.innerHTML = `<span class="slp-emoji">${data.emoji}</span><span class="slp-label">${data.label}</span>`;
+  pop.style.background = data.color + '22';
+  pop.style.borderColor = data.color;
+  pop.style.color = data.color;
+
+  const rect = anchorBtn.getBoundingClientRect();
+  pop.style.left = (rect.left + rect.width / 2) + 'px';
+  pop.style.top  = (rect.top + window.scrollY - 60) + 'px';
+  pop.classList.remove('slp-anim');
+  void pop.offsetWidth;
+  pop.classList.add('slp-anim');
+}
 
   // ---- SOS Card Popup ----
   // Garante que o popup existe
@@ -3674,9 +4163,9 @@ function initSos() {
   }
 
   const CARD_TITLES = {
-    breath: '🍽 Respiração guiada', ground: '⚔ Ancoragem 5-4-3-2-1',
-    ignis: '🔥 Falar com Ignis', minstep: '🍽 Próximo passo mínimo',
-    braindump: '🍽 Descarregar a cabeça', house: '🍽 Casa no mínimo viável',
+    breath: '🫁 Respiração guiada', ground: '⚓ Ancoragem 5-4-3-2-1',
+    ignis: '🔥 Falar com Ignis', minstep: '👣 Próximo passo mínimo',
+    braindump: '🧠 Descarregar a cabeça', house: '🏠 Casa no mínimo viável',
     priority: '🎯 O que realmente importa hoje?'
   };
   const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', ignis:'sosIgnisBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', house:'sosHouseBody', priority:'sosPriorityBody' };

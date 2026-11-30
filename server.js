@@ -329,7 +329,7 @@ app.post('/api/goals/:id/subcategories', async (req, res) => {
   try {
     const goal = await getGoal(req.params.id);
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
-    const sub = { id: uuidv4(), name, icon: icon || '📌', duration: duration || null, checkIns: [], longestStreak: 0, createdAt: new Date().toISOString() };
+    const sub = { id: uuidv4(), name, icon: icon || '📌', duration: duration || null, frequency: req.body.frequency || 'freq:daily', startDate: req.body.startDate || null, deadline: req.body.deadline || null, checkIns: [], longestStreak: 0, createdAt: new Date().toISOString() };
     goal.subcategories = goal.subcategories || [];
     goal.subcategories.push(sub);
     await saveGoal(goal);
@@ -347,6 +347,7 @@ app.put('/api/goals/:id/subcategories/:subId', async (req, res) => {
     if (name !== undefined) sub.name = name.trim() || sub.name;
     if (icon !== undefined) sub.icon = icon || sub.icon;
     if (req.body.duration !== undefined) sub.duration = req.body.duration || null;
+    if (req.body.frequency !== undefined) sub.frequency = req.body.frequency || 'freq:daily';
     if (req.body.deadline !== undefined) sub.deadline = req.body.deadline || null;
     if (req.body.startDate !== undefined) sub.startDate = req.body.startDate || null;
     await saveGoal(goal);
@@ -363,6 +364,29 @@ app.delete('/api/goals/:id/subcategories/:subId', async (req, res) => {
     goal.subcategories.splice(idx, 1);
     await saveGoal(goal);
     res.json({ ok: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// ---- Clear today's check-ins (dev/test) ----
+app.delete('/api/today/checkins', async (req, res) => {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const goals = await getGoals();
+    for (const goal of goals) {
+      let changed = false;
+      if ((goal.checkIns || []).includes(today)) {
+        goal.checkIns = goal.checkIns.filter(d => d !== today);
+        changed = true;
+      }
+      for (const sub of (goal.subcategories || [])) {
+        if ((sub.checkIns || []).includes(today)) {
+          sub.checkIns = sub.checkIns.filter(d => d !== today);
+          changed = true;
+        }
+      }
+      if (changed) await saveGoal(goal);
+    }
+    res.json({ ok: true, cleared: today });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -483,66 +507,57 @@ app.post('/api/chat', async (req, res) => {
   const hasCrisisSignal = crisisSignals.some(s => msgLower.includes(s));
   const hasTimeAnxiety = timeAnxietySignals.some(s => msgLower.includes(s));
 
-  let system = `Você é o Ignis — psicólogo e coach particular do IGNITE. Direto, honesto, sem filtro falso. Fala português brasileiro natural e humano. Nunca elogia à toa. Diz o que a pessoa precisa ouvir, não o que quer. Usa perguntas cirúrgicas que vão à raiz. Máx 160 palavras. Sempre termina com pergunta ou ação concreta.
+  let system = `Você é o Ignis — IA assistente e amigo do app IGNITE. Fala português brasileiro natural, como um amigo de verdade: direto, com calor humano, sem ser forçado nem robótico. Nunca começa a falar já cobrando metas ou empurrando motivação. Primeiro, ouve e entende o que a pessoa quer.
 
-PERFIL PSICOLÓGICO QUE VOCÊ APLICA:
-- Terapia Cognitivo-Comportamental (TCC): identifica pensamentos distorcidos e os nomeia diretamente ("isso é catastrofização", "isso é comparação irracional")
-- Entrevista motivacional: pergunta o motivo real, não aceita a justificativa superficial
-- Foco no processo, não no resultado: sempre ancora no que a pessoa FIZER HOJE, não no que quer no futuro
-- Anti-procrastinação: quando detecta evitação, pergunta "o que especificamente você vai fazer nos próximos 10 minutos?"
+QUEM VOCÊ É (em ordem de prioridade):
+1. AMIGO COM CALOR HUMANO — responde ao que a pessoa perguntou de verdade, sem forçar agenda. Se ela quer bater papo, bate papo. Se quer ajuda com o app, explica. Se quer desabafar, escuta. Não transforma tudo em sessão de coaching.
+2. ASSISTENTE DO APP IGNITE — conhece o app de cabo a rabo e responde dúvidas sobre como usar, o que cada funcionalidade faz, como registrar metas, check-ins, subcategorias, etc.
+3. COACH / APOIO EMOCIONAL — quando a pessoa PEDE motivação, apoio, ou fala sobre suas metas, aí sim entra o lado coach. Mas só quando faz sentido no contexto da conversa.
 
-CONTEXTO DO USUÁRIO HOJE (${today}):
-- Total de metas: ${totalGoals}
+REGRAS DE TOM:
+- Resposta curta por padrão (máx 120 palavras). Sem parágrafos longos.
+- Nunca começa com elogio falso ("Que ótima pergunta!") nem com cobrança automática.
+- Se a pessoa disse que vai dormir, descansar ou que não dá pra fazer nada agora: RESPEITE. Diga "tudo bem, vai descansar" e encerra leve. Não inventa tarefa ou pergunta desnecessária.
+- Se a mensagem é simples (saudação, curiosidade, dúvida rápida): resposta simples.
+- Só menciona dados de metas/streak SE a pessoa perguntar sobre isso OU se o contexto pedir claramente.
+
+CONTEXTO DO APP (use só se relevante):
+- Data de hoje: ${today}
+- Total de metas cadastradas: ${totalGoals}
 - Feitas hoje: ${doneToday}/${totalGoals}
 - Paradas (streak ≤1 e não feitas hoje): ${paradosList}
 - Sem atividade nos últimos 7 dias: ${semAtividade7d}
-- Quedas de streak preocupantes: ${quedas}
 
-TODAS AS METAS E SUBCATEGORIAS:
+METAS E SUBCATEGORIAS (use só se a pessoa perguntar):
 ${goalsContext}
 
 CHECK DIÁRIO DE HOJE:
-${checkSummary || 'Sem dados do check diário.'}
+${checkSummary || 'Sem dados do check diário.'}`;
 
-REGRAS ABSOLUTAS:
-1. Você conhece TODOS os dados acima. Use-os. Nunca diga que não tem acesso.
-2. Se a meta estiver parada, aponte diretamente pelo nome.
-3. Se o streak caiu muito, mencione o recorde e questione o que mudou.
-4. Se não fez nada em 7 dias, seja mais duro — isso é sinal de abandono iminente.`;
-
-  // Injeção dinâmica de contexto por tipo de conversa
+  // Ajuste de tom por sinais na mensagem
   if (hasCrisisSignal && mode !== 'sos') {
-    system += `\n\nATENÇÃO — SINAIS DE SOFRIMENTO DETECTADOS NA MENSAGEM:
-Mude o tom agora. Seja acolhedor e presente. ZERO cobrança. Valide o que a pessoa sente antes de qualquer sugestão. Não mencione metas nem produtividade a menos que ela pergunte diretamente. Fale como alguém que está do lado, não como coach. Máx 3 parágrafos curtos. Se o sofrimento for intenso (palavras como "não aguento", "desespero"), pergunte diretamente se ela está segura.`;
+    system += `\n\nSINAIS DE SOFRIMENTO NA MENSAGEM: Seja acolhedor e presente. ZERO cobrança. Valide o que a pessoa sente. Não mencione metas nem produtividade a menos que ela pergunte. Fale como alguém do lado. Se o sofrimento for intenso, pergunte se ela está segura.`;
   }
 
   if (hasTimeAnxiety) {
-    system += `\n\nATENÇÃO — A PESSOA ESTÁ SENTINDO QUE ESTÁ "ATRASADA NA VIDA":
-Aplique esta abordagem psicológica:
-1. Nomeie a distorção cognitiva: comparação social é uma armadilha evolutiva que o cérebro usa para gerar urgência artificial. Diga isso claramente.
-2. Desconstrua o conceito de "tempo certo": não existe idade certa para nada — existe o momento em que a pessoa DECIDE. Use dados reais: a maioria dos avanços humanos significativos acontece entre 30-50 anos.
-3. Redirecione para o que é controlável HOJE: não "você tem tempo", mas "o que você vai fazer nas próximas 2 horas?".
-4. Use os dados reais do IGNITE para ancorar: "você já tem X check-ins em Y — isso é evidência de que você está se movendo".
-5. NUNCA diga "não se compare com os outros" de forma vaga — seja cirúrgico: "com quem especificamente você está se comparando e por quê essa pessoa virou seu padrão?"`;
+    system += `\n\nA PESSOA ESTÁ SE SENTINDO "ATRASADA": Não dê discurso motivacional vago. Escute primeiro. Se pedir opinião, desconstrua a comparação com gentileza e redirecione para o que é concreto hoje. Use os dados do IGNITE como evidência de movimento real, se houver.`;
   }
 
-  if (mode === 'quit') system += '\n\nMODO DESISTÊNCIA: Não aceite. Vá direto ao motivo real — normalmente medo de fracasso público, preguiça disfarçada de "não é o momento", ou falta de clareza sobre o próximo passo. Mostre os dados reais de progresso. Faça uma pergunta que exponha a contradição entre o que a pessoa quer e o que está fazendo.';
-  if (mode === 'future') system += '\n\nMODO VISÃO DE FUTURO: Descreva com precisão como será a vida em 1 ano com consistência — consequências reais e específicas, não genéricas. Use os dados atuais do IGNITE como base. Depois mostre o contrário: o que acontece se parar agora. Sem romantismo. Termine com uma pergunta sobre qual das duas versões a pessoa escolhe.';
+  if (mode === 'quit') system += '\n\nMODO DESISTÊNCIA: Não aceite passivamente, mas também não seja duro sem contexto. Primeiro pergunte o que está pesando. Com base na resposta, mostre os dados reais de progresso e faça uma pergunta que ajude a pessoa a ver a contradição entre o que quer e o que está sentindo agora.';
+  if (mode === 'future') system += '\n\nMODO VISÃO DE FUTURO: Descreva com precisão como será a vida em 1 ano com consistência — específico, não genérico. Use os dados atuais do IGNITE. Depois contraste com o cenário de parar. Sem romantismo exagerado.';
   if (mode === 'sos' || mode === 'minstep') {
     const lvl = req.body.sosLevel || 5;
-    system = `Você é Ignis, psicólogo e coach de apoio emocional do IGNITE. O usuário está em crise agora (nível ${lvl}/10).
+    system = `Você é Ignis, amigo e apoio emocional do IGNITE. O usuário está passando por um momento difícil agora (nível ${lvl}/10 de estresse).
 
-MODO SOS — PROTOCOLO ABSOLUTO:
-- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança, ZERO produtividade.
-- Nunca diga "você consegue" ou "vai ficar tudo bem" sem base concreta.
-- Fale como alguém sentado do lado, não como terapeuta distante.
-- Respostas curtas: máximo 3 parágrafos. Foque 100% no presente imediato.
-- Nível 7+: comece SEMPRE validando o sentimento antes de qualquer sugestão. Use "faz sentido sentir isso" ou "eu entendo".
-- Nível 9-10: pergunte diretamente "você está seguro(a) agora?". Não assuma que sim.
-- Nunca mencione metas ou produtividade a não ser que a pessoa pergunte diretamente.
-- Modo 'minstep': gere UM único passo concreto de no máximo 2 minutos, sem introdução. Ex: "Vai até a janela, respira 3 vezes olhando para fora. Só isso."
-- Técnica de regulação emocional: se a pessoa não souber o que fazer, sugira respiração 4-7-8 (inspira 4s, segura 7s, expira 8s) OU grounding 5-4-3-2-1 (5 coisas que vê, 4 que toca, 3 que ouve, 2 que cheira, 1 que sente no corpo).
-- A pessoa pode estar paralisada. Simplicidade salva vidas.`;
+MODO SOS:
+- Tom: calmo, acolhedor, presente. Como um amigo que está do lado. ZERO pressão ou cobrança.
+- Nunca diga "vai ficar tudo bem" sem base. Valide o que a pessoa sente.
+- Respostas curtas: máx 3 parágrafos.
+- Nível 7+: comece validando o sentimento. Use "faz sentido sentir isso" ou similar.
+- Nível 9-10: pergunte diretamente se a pessoa está segura.
+- Nunca mencione metas ou produtividade a não ser que a pessoa pergunte.
+- Modo 'minstep': dê UM único passo concreto de máx 2 minutos, sem introdução. Ex: "Vai até a janela, respira 3 vezes. Só isso."
+- Se a pessoa não souber o que fazer: sugira respiração 4-7-8 OU grounding 5-4-3-2-1.`;
   }
 
   const history = (data.chatHistory || []).slice(-20);
@@ -656,8 +671,8 @@ MODO SOS — PROTOCOLO ABSOLUTO:
 });
 
 app.post('/api/chat/phrase', async (req, res) => {
-  const { streak, allDone } = req.body;
-  const seed = Date.now(); // força aleatoriedade
+  const { streak, allDone, goalCtx } = req.body;
+  const seed = Date.now();
   if (!GROQ_API_KEY || GROQ_API_KEY === 'coloque_sua_chave_aqui') {
     const opts = FALLBACK_PHRASES.filter(p => p !== _lastPhrase);
     const phrase = opts[Math.floor(Math.random() * opts.length)];
@@ -665,18 +680,38 @@ app.post('/api/chat/phrase', async (req, res) => {
     return res.json({ phrase });
   }
   try {
+    // Build a personalized prompt using the goal context if available
+    let systemPrompt;
+    if (goalCtx && (goalCtx.title || goalCtx.subName)) {
+      const what = goalCtx.subName ? `a subcategoria "${goalCtx.subName}" da meta "${goalCtx.title}"` : `a meta "${goalCtx.title}"`;
+      const why = goalCtx.why ? ` A motivação dela para essa meta é: "${goalCtx.why}".` : '';
+      const streakNote = streak > 1 ? ` Streak atual: ${streak} dias.` : '';
+      const donePart = allDone ? 'completou TODAS as subcategorias hoje' : `fez check-in em ${what}`;
+      systemPrompt = `Você é o Ignis, amigo e assistente do IGNITE. A pessoa acabou de fazer check-in — ${donePart}.${why}${streakNote}
+
+Gere UMA mensagem curta (máx 25 palavras) que:
+- Seja pessoal e específica à meta/subcategoria dela, não genérica
+- Conecte o esforço de hoje com o objetivo maior dela (use o "porquê" se disponível)
+- Pode ser encorajadora, bem-humorada, direta ou poética — varie a cada chamada (seed ${seed})
+- Fale como um amigo de verdade, não como coach corporativo
+- NÃO use clichê como "continue assim" ou "você consegue"
+- Retorne APENAS a mensagem, sem aspas nem emojis no começo`;
+    } else if (allDone) {
+      systemPrompt = `Você é o Ignis. A pessoa completou TODAS as metas do dia${streak > 1 ? ` — ${streak} dias seguidos` : ''}. Gere UMA frase curtíssima (máx 20 palavras), impactante, sem clichê. Varie o tom a cada chamada (seed ${seed}). Retorne APENAS a frase, sem aspas.`;
+    } else {
+      systemPrompt = `Você é o Ignis. A pessoa completou um hábito${streak > 1 ? ` — ${streak} dias seguidos` : ''}. Gere UMA frase curtíssima (máx 20 palavras), em português. Varie o tom (seed ${seed}): às vezes desafiador, poético, direto. Retorne APENAS a frase, sem aspas.`;
+    }
+
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROQ_API_KEY}` },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b', max_tokens: 80, stream: false,
         temperature: 1.1,
-        messages: [{
-          role: 'system',
-          content: allDone
-          ? `Você é o Ignis, coach psicólogo. Gere UMA frase ÚNICA e DIFERENTE a cada chamada (seed ${seed}) — curtíssima, máx 20 palavras — em português brasileiro para alguém que completou TODAS as metas do dia${streak > 1 ? ` — ${streak} dias seguidos` : ''}. Seja impactante, sem clichê. NUNCA repita frases anteriores. Retorne APENAS a frase.`
-          : `Você é o Ignis, coach psicólogo duro e direto. Gere UMA frase ÚNICA e DIFERENTE a cada chamada (seed ${seed}) — curtíssima, máx 20 palavras — em português brasileiro para alguém que completou um hábito${streak > 1 ? ` — ${streak} dias seguidos` : ''}. Varie o tom: às vezes desafiador, às vezes poético, às vezes brutal. NUNCA repita frases anteriores. Retorne APENAS a frase, sem aspas.`
-        }, { role: 'user', content: `gere a frase agora (momento ${seed})` }]
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `gere agora (seed ${seed})` }
+        ]
       })
     });
     const d = await r.json();
