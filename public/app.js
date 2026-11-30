@@ -293,11 +293,12 @@ function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
   return _buildDeadlineBlock(cells, done, totalDays, '', large);
 }
 
-// Heatmap da categoria com subcategorias: grid único com soma de todos os dias
+// Heatmap da categoria com subcategorias: inclui todas com startDate ou deadline
 function categoryDeadlineHeatmap(subs) {
   const todayStr = today();
-  const subsWithDeadline = subs.filter(s => s.deadline);
-  if (!subsWithDeadline.length) return miniHeatmap28([]);
+  // Inclui subs com startDate OU deadline definidos
+  const subsWithRange = subs.filter(s => s.startDate || s.deadline);
+  if (!subsWithRange.length) return miniHeatmap28([]);
 
   // Monta todas as células concatenadas em sequência
   let allCells = '';
@@ -305,11 +306,19 @@ function categoryDeadlineHeatmap(subs) {
   let totalDone = 0;
   let firstSub = true;
 
-  subsWithDeadline.forEach(sub => {
+  subsWithRange.forEach(sub => {
     const set = new Set(sub.checkIns || []);
-    const startStr = sub.deadline >= todayStr ? todayStr : (sub.createdAt || todayStr).split('T')[0];
+    // startDate definido pelo usuário, ou hoje (se só tem deadline futuro), ou criação
+    const startStr = sub.startDate || (sub.deadline >= todayStr ? todayStr : (sub.createdAt || todayStr).split('T')[0]);
+    // endDate: deadline ou startDate + 7 dias como fallback
+    let endStr = sub.deadline;
+    if (!endStr) {
+      const sd = new Date(startStr + 'T00:00:00');
+      sd.setDate(sd.getDate() + 6);
+      endStr = sd.toISOString().split('T')[0];
+    }
     const startD = new Date(startStr + 'T00:00:00');
-    const endD = new Date(sub.deadline + 'T00:00:00');
+    const endD = new Date(endStr + 'T00:00:00');
     const days = Math.round((endD - startD) / 86400000) + 1;
     if (days <= 0 || days > 365) return;
 
@@ -325,14 +334,16 @@ function categoryDeadlineHeatmap(subs) {
       const ds = d.toISOString().split('T')[0];
       const isDone = set.has(ds);
       const isFuture = ds > todayStr;
+      const isInactive = sub.startDate && ds < sub.startDate; // antes do início
       const isToday = ds === todayStr;
       if (isDone) totalDone++;
       let cls = 'dh-cell';
-      if (isFuture) cls += ' dh-future';
+      if (isInactive) cls += ' dh-inactive-range';
+      else if (isFuture) cls += ' dh-future';
       else if (isDone) cls += ' dh-done';
       if (isToday) cls += ' dh-today';
-      allCells += `<div class="${cls}" title="${sub.icon} ${sub.name}: ${ds}${isDone?' ✓':''}"></div>`;
       totalDays++;
+      allCells += `<div class="${cls}" title="${sub.icon} ${sub.name}: ${ds}${isDone?' ✓':isInactive?' (antes do início)':''}">${d.getDate()}</div>`;
     }
   });
 
