@@ -348,6 +348,7 @@ app.put('/api/goals/:id/subcategories/:subId', async (req, res) => {
     if (icon !== undefined) sub.icon = icon || sub.icon;
     if (req.body.duration !== undefined) sub.duration = req.body.duration || null;
     if (req.body.deadline !== undefined) sub.deadline = req.body.deadline || null;
+    if (req.body.startDate !== undefined) sub.startDate = req.body.startDate || null;
     await saveGoal(goal);
     res.json({ ...sub, streak: calcStreak(sub.checkIns), checkedInToday: (sub.checkIns||[]).includes(new Date().toISOString().split('T')[0]) });
   } catch(e) { res.status(500).json({ error: e.message }); }

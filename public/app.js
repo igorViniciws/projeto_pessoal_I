@@ -1338,16 +1338,20 @@ function renderSubs(goal) {
       : '⏱️';
     const timerSVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
     const timerRunDisplay = timer ? fmtTimerHours(timer.remaining) : null;
-    return `<div class="sub-card ${done?'sub-done':''}" data-subid="${s.id}">
+    const todayStr2 = today();
+    const inactive = s.startDate && s.startDate > todayStr2;
+    const daysUntil = inactive ? Math.ceil((new Date(s.startDate) - new Date(todayStr2 + 'T00:00:00')) / 86400000) : 0;
+    return `<div class="sub-card ${done?'sub-done':''} ${inactive?'sub-inactive':''}" data-subid="${s.id}">
       <div class="sub-card-top">
         <span class="sub-card-icon">${s.icon}</span>
+        <span class="sub-card-name">${esc(s.name)}</span>
         <div class="sub-card-actions">
           <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✏️</button>
           <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
         </div>
       </div>
-      <div class="sub-card-name">${esc(s.name)}</div>
-      <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">
+      ${inactive ? `<div class="sub-inactive-label">Começa em ${daysUntil}d · ${formatCalDate(s.startDate)}</div>` : ''}
+      <button class="sub-timer-btn ${timer?'timer-running':''} ${inactive?'sub-timer-inactive':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador" ${inactive?'disabled':''}>
         ${timerSVG}
         <span>${timerRunDisplay || (s.duration ? s.duration : 'Iniciar timer')}</span>
       </button>
@@ -1366,8 +1370,8 @@ function renderSubs(goal) {
         </div>
       </div>
       ${subMini7(s.checkIns)}
-      <button class="btn-sub-checkin" data-subid="${s.id}" ${done?'disabled':''}>
-        ${done ? '✓ Feito hoje!' : '🔥 Feito'}
+      <button class="btn-sub-checkin" data-subid="${s.id}" ${done||inactive?'disabled':''}>
+        ${inactive ? '⏳ Aguardando início' : done ? '✓ Feito hoje!' : '🔥 Feito'}
       </button>
     </div>`;
   }).join('');
@@ -1761,7 +1765,7 @@ function openSubEditModal(goalId, subId) {
         <input class="sub-edit-name-input" id="subEditName" type="text" value="${esc(sub.name)}" maxlength="40">
       </div>
       <div class="sub-edit-picker-label">Tempo por sessão</div>
-      <select id="subEditDuration" class="duration-select" style="margin:0 0 12px">
+      <select id="subEditDuration" class="duration-select" style="margin:0 0 16px">
         <option value="">Livre</option>
         <option value="15min" ${sub.duration==='15min'?'selected':''}>⏱️ 15 minutos</option>
         <option value="30min" ${sub.duration==='30min'?'selected':''}>⏱️ 30 minutos</option>
@@ -1771,6 +1775,19 @@ function openSubEditModal(goalId, subId) {
         <option value="2h" ${sub.duration==='2h'?'selected':''}>⏱️ 2 horas</option>
         <option value="3h+" ${sub.duration==='3h+'?'selected':''}>⏱️ 3 horas ou mais</option>
       </select>
+      <div class="sub-edit-picker-label">📅 Período de ativação</div>
+      <div class="sub-date-range-row">
+        <div class="sub-date-field">
+          <label class="sub-date-lbl">Início</label>
+          <input type="date" id="subEditStart" class="sub-date-input" value="${sub.startDate || ''}">
+        </div>
+        <span class="sub-date-sep">→</span>
+        <div class="sub-date-field">
+          <label class="sub-date-lbl">Fim</label>
+          <input type="date" id="subEditEnd" class="sub-date-input" value="${sub.deadline || ''}">
+        </div>
+      </div>
+      <p class="sub-date-hint">Deixe em branco para sempre ativo</p>
       <div class="sub-edit-actions">
         <button class="btn-sm-cancel" id="btnCancelSubEdit">Cancelar</button>
         <button class="btn-sm-save" id="btnSaveSubEdit">💪 Salvar</button>
@@ -1807,7 +1824,12 @@ function openSubEditModal(goalId, subId) {
     if (!name) { showToast('Nome não pode ser vazio', 'error'); return; }
     const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, icon: selectedIcon, duration: document.getElementById('subEditDuration').value || null })
+      body: JSON.stringify({
+        name, icon: selectedIcon,
+        duration: document.getElementById('subEditDuration').value || null,
+        startDate: document.getElementById('subEditStart').value || null,
+        deadline: document.getElementById('subEditEnd').value || null
+      })
     });
     if (r.ok) {
       sub.name = name; sub.icon = selectedIcon;

@@ -646,10 +646,25 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 /* Sub card */
 .sub-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 14px; padding: 14px; transition: border-color .2s; }
 .sub-card.sub-done { border-color: rgba(34,197,94,.3); background: rgba(34,197,94,.04); }
-.sub-card-top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.sub-card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .sub-card-icon { font-size: 22px; flex-shrink: 0; }
-.sub-card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.sub-card-name { font-size: 13px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 8px; line-height: 1.3; }
+.sub-card-name { font-size: 13px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.sub-card-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+/* Inativo (startDate no futuro) */
+.sub-card.sub-inactive { opacity: .45; filter: grayscale(.6); }
+.sub-card.sub-inactive .btn-sub-checkin { background: rgba(255,255,255,.06) !important; color: var(--text3) !important; }
+.sub-inactive-label { font-size: 11px; color: var(--text3); margin-bottom: 8px; font-weight: 600; letter-spacing: .3px; }
+.sub-timer-inactive { opacity: .5; pointer-events: none; }
+
+/* Date range picker no sub-edit */
+.sub-date-range-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.sub-date-field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.sub-date-lbl { font-size: 11px; color: var(--text3); font-weight: 600; letter-spacing: .3px; }
+.sub-date-input { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
+.sub-date-input:focus { outline: none; border-color: var(--flame1); }
+.sub-date-sep { color: var(--text3); font-size: 16px; flex-shrink: 0; margin-top: 16px; }
+.sub-date-hint { font-size: 11px; color: var(--text3); margin: 0 0 14px; }
 .sub-card-del { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 3px 5px; border-radius: 6px; opacity: 0; transition: opacity .15s, color .15s, background .15s; }
 .sub-card:hover .sub-card-del { opacity: 1; }
 .sub-card-del:hover { color: var(--danger); background: rgba(239,68,68,.1); }
