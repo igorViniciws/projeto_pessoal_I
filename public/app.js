@@ -1322,14 +1322,25 @@ function renderSubs(goal) {
     const timerLabel = timer
       ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}`
       : '⏱️';
+    const timerIcon = timer
+      ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`
+      : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
+    const timerDisplay = timer
+      ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}`
+      : (s.duration || '');
     return `<div class="sub-card ${done?'sub-done':''}" data-subid="${s.id}">
       <div class="sub-card-top">
         <span class="sub-card-icon">${s.icon}</span>
-        <span class="sub-card-name">${esc(s.name)}</span>
-        ${s.duration ? `<span class="sub-duration-pill">⏱️${s.duration}</span>` : ''}
-        <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">${timerLabel}</button>
-        <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✨️</button>
-        <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
+        <div class="sub-card-title-col">
+          <span class="sub-card-name">${esc(s.name)}</span>
+        </div>
+        <div class="sub-card-actions">
+          <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">
+            ${timerIcon}${timerDisplay ? `<span>${timerDisplay}</span>` : ''}
+          </button>
+          <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✏️</button>
+          <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
+        </div>
       </div>
       <div class="sub-card-stats">
         <div class="sub-mini-stat">
