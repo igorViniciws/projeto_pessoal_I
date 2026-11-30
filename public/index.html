@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=118">
+  <link rel="stylesheet" href="style.css?v=119">
 </head>
 <body>
 
@@ -29,6 +29,7 @@
     </div>
     <button class="btn-report-header" id="btnOpenReport" title="Relatório do Ignis">📊 Relatório</button>
     <button class="btn-ofensiva-global" id="btnOfensivaGlobal" title="Iniciar Ofensiva">⚔️ Ofensiva</button>
+    <button class="btn-sound-toggle" id="btnSoundToggle" title="Som">🔊</button>
     <button class="btn-add" id="btnAdd">+ Nova Meta</button>
   </div>
 </header>
@@ -793,7 +794,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=118"></script>
+<script src="app.js?v=119"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

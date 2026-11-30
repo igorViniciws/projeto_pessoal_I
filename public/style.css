@@ -130,6 +130,10 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-add { background: linear-gradient(135deg, var(--flame1) 0%, var(--ember) 100%); color: white; border: none; border-radius: 10px; padding: 8px 18px; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .18s; white-space: nowrap; flex-shrink: 0; letter-spacing: .4px; box-shadow: 0 2px 12px rgba(255,107,0,.3), inset 0 1px 0 rgba(255,255,255,.18); }
 .btn-add:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 6px 24px rgba(255,107,0,.5), inset 0 1px 0 rgba(255,255,255,.18); }
 .btn-add:active { transform: scale(.97); box-shadow: 0 1px 6px rgba(255,107,0,.3); }
+.btn-sound-toggle { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 7px 11px; font-size: 16px; cursor: pointer; flex-shrink: 0; transition: all .18s cubic-bezier(.34,1.56,.64,1); line-height: 1; }
+.btn-sound-toggle:hover { background: var(--bg4,#1e1e2e); transform: scale(1.08); }
+.btn-sound-toggle:active { transform: scale(.93); }
+.btn-sound-toggle.muted { opacity: .5; }
 
 /* ---- Bottom Nav ---- */
 .bottom-nav {

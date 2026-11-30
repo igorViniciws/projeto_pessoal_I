@@ -1,4 +1,98 @@
-﻿// ---- State ----
+﻿// ---- Sound FX (Web Audio API) ----
+const SoundFX = (() => {
+  let _ctx = null;
+  let _enabled = localStorage.getItem('igniteSoundEnabled') !== 'false';
+
+  function ctx() {
+    if (!_ctx) _ctx = new (window.AudioContext || window.webkitAudioContext)();
+    return _ctx;
+  }
+
+  function play(notes, masterVol = 0.18) {
+    if (!_enabled) return;
+    try {
+      const ac = ctx();
+      const master = ac.createGain();
+      master.gain.setValueAtTime(masterVol, ac.currentTime);
+      master.connect(ac.destination);
+      notes.forEach(({ freq, type = 'sine', start = 0, dur = 0.15, vol = 1, ramp = 0 }) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime + start);
+        gain.gain.setValueAtTime(vol, ac.currentTime + start);
+        if (ramp) gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + start + dur);
+        else gain.gain.setValueAtTime(0, ac.currentTime + start + dur);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(ac.currentTime + start);
+        osc.stop(ac.currentTime + start + dur + 0.01);
+      });
+    } catch(e) {}
+  }
+
+  return {
+    get enabled() { return _enabled; },
+    toggle() {
+      _enabled = !_enabled;
+      localStorage.setItem('igniteSoundEnabled', _enabled);
+      return _enabled;
+    },
+    checkin() {
+      play([
+        { freq: 523, start: 0,    dur: 0.12, ramp: true },
+        { freq: 659, start: 0.08, dur: 0.12, ramp: true },
+        { freq: 784, start: 0.16, dur: 0.2,  ramp: true },
+      ], 0.15);
+    },
+    celebration() {
+      play([
+        { freq: 523,  start: 0,    dur: 0.1,  ramp: true },
+        { freq: 659,  start: 0.07, dur: 0.1,  ramp: true },
+        { freq: 784,  start: 0.14, dur: 0.1,  ramp: true },
+        { freq: 1047, start: 0.21, dur: 0.35, ramp: true },
+        { freq: 880,  start: 0.21, dur: 0.35, ramp: true },
+      ], 0.18);
+    },
+    success() {
+      play([
+        { freq: 880, start: 0,    dur: 0.1,  ramp: true },
+        { freq: 1047,start: 0.08, dur: 0.18, ramp: true },
+      ], 0.12);
+    },
+    error() {
+      play([
+        { freq: 220, type: 'sawtooth', start: 0,    dur: 0.08, ramp: true },
+        { freq: 180, type: 'sawtooth', start: 0.07, dur: 0.12, ramp: true },
+      ], 0.1);
+    },
+    tick() {
+      play([{ freq: 1200, type: 'square', start: 0, dur: 0.03, ramp: true }], 0.06);
+    },
+    timerStart() {
+      play([
+        { freq: 440, start: 0,    dur: 0.08, ramp: true },
+        { freq: 660, start: 0.07, dur: 0.12, ramp: true },
+      ], 0.12);
+    },
+    timerStop() {
+      play([
+        { freq: 660, start: 0,    dur: 0.08, ramp: true },
+        { freq: 440, start: 0.07, dur: 0.14, ramp: true },
+      ], 0.12);
+    },
+    streak() {
+      play([
+        { freq: 440,  start: 0,    dur: 0.08, ramp: true },
+        { freq: 554,  start: 0.06, dur: 0.08, ramp: true },
+        { freq: 659,  start: 0.12, dur: 0.08, ramp: true },
+        { freq: 880,  start: 0.18, dur: 0.22, ramp: true },
+      ], 0.15);
+    },
+  };
+})();
+
+// ---- State ----
 let goals = [];
 let globalOfensiva = null;
 let globalOfensivaDaysLeft = null;
@@ -1290,6 +1384,7 @@ function openTimer(goalId, subId, label, anchorEl) {
 
 function startTimer(key, goalId, subId, label, seconds) {
   if (_timers[key]) stopTimer(key);
+  SoundFX.timerStart();
   _timers[key] = { remaining: seconds, original: seconds, goalId, subId, label };
 
   // Atualiza o botão do card
@@ -1300,6 +1395,7 @@ function startTimer(key, goalId, subId, label, seconds) {
     updateTimerBtn(key, _timers[key].remaining);
     if (_timers[key].remaining <= 0) {
       stopTimer(key);
+      SoundFX.celebration();
       showTimerDone(label);
     }
   }, 1000);
@@ -1307,6 +1403,7 @@ function startTimer(key, goalId, subId, label, seconds) {
 
 function stopTimer(key) {
   if (!_timers[key]) return;
+  SoundFX.timerStop();
   clearInterval(_timers[key].interval);
   delete _timers[key];
   updateTimerBtn(key, null);
@@ -2475,6 +2572,12 @@ function closeModal() {
 document.getElementById('btnAdd').addEventListener('click', openModal);
 document.getElementById('btnAddEmpty').addEventListener('click', openModal);
 document.getElementById('btnOfensivaGlobal').addEventListener('click', () => openOfensivaModal());
+(function() {
+  const btn = document.getElementById('btnSoundToggle');
+  function updateBtn() { btn.textContent = SoundFX.enabled ? '🔊' : '🔇'; btn.classList.toggle('muted', !SoundFX.enabled); }
+  updateBtn();
+  btn.addEventListener('click', () => { SoundFX.toggle(); updateBtn(); });
+})();
 document.getElementById('btnCloseModal').addEventListener('click', closeModal);
 document.getElementById('btnCancelModal').addEventListener('click', closeModal);
 document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
@@ -2639,6 +2742,7 @@ function spawnFires(container, count = 28) {
 function showCelebration(streak, allDone = false, goalId = null, date = null, goalCtx = null) {
   document.getElementById('igniteCelebration')?.remove();
   Mascot.streak();
+  if (allDone) SoundFX.celebration(); else SoundFX.checkin();
 
   const el = document.createElement('div');
   el.id = 'igniteCelebration';
@@ -2715,6 +2819,7 @@ function openCalendar(hiddenId, btnId, clearId, onChange) {
   document.getElementById('calSaveBtn').style.display = 'none';
   const pop = document.getElementById('calPopup');
   pop.style.display = 'flex';
+  document.removeEventListener('click', calOutsideClick, true);
   setTimeout(() => document.addEventListener('click', calOutsideClick, true), 20);
 }
 function calOutsideClick(e) {
@@ -2842,6 +2947,7 @@ function openRangeCalendar(startVal, endVal, _anchorEl, onSave) {
   saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
   saveBtn.textContent = 'Confirmar';
   renderCalendar();
+  document.removeEventListener('click', calOutsideClick, true);
   setTimeout(() => document.addEventListener('click', calOutsideClick, true), 50);
 }
 function clearCalDate(hiddenId, btnId, clearId, onChange) {
@@ -3078,6 +3184,8 @@ function showToast(msg, type='success') {
   t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 3000);
+  if (type === 'error') SoundFX.error();
+  else if (type === 'fire' || type === 'success') SoundFX.success();
 }
 
 // ---- Bottom Nav ----
