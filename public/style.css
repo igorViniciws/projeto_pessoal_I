@@ -1752,12 +1752,15 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center;
   padding: 12px;
+  overflow-y: auto;
 }
 .cal-inner {
   background: var(--bg2); border: 1px solid var(--border);
   border-radius: 20px; padding: 16px;
-  width: min(320px, 100%); box-shadow: 0 24px 60px rgba(0,0,0,.8);
+  width: min(320px, 100%); max-height: calc(100dvh - 24px);
+  overflow-y: auto; box-shadow: 0 24px 60px rgba(0,0,0,.8);
   animation: popIn .2s cubic-bezier(.34,1.56,.64,1);
+  flex-shrink: 0;
 }
 .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .cal-month-label { font-size: 15px; font-weight: 700; color: var(--text1); }
@@ -1781,6 +1784,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   font-size: 13px; cursor: pointer; font-weight: 500;
   transition: background .15s, color .15s;
   display: flex; align-items: center; justify-content: center;
+  min-width: 0;
 }
 .cal-day:hover:not(.cal-day-empty) { background: rgba(255,107,0,.2); color: #ff9500; }
 .cal-day-empty { pointer-events: none; }
