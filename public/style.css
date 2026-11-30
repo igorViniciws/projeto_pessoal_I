@@ -328,15 +328,27 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-change-ofensiva:hover { background: rgba(255,149,0,.25); }
 
 /* ---- Timer ---- */
-.sub-timer-btn, .btn-card-timer {
+.sub-timer-btn {
+  width: 100%; background: rgba(255,149,0,.08); border: 1px solid rgba(255,149,0,.25);
+  border-radius: 10px; color: #ff9500; font-size: 12px; font-weight: 700;
+  padding: 7px 12px; cursor: pointer; transition: all .2s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  letter-spacing: .3px; margin-bottom: 10px;
+}
+.btn-card-timer {
   background: rgba(255,149,0,.1); border: 1px solid rgba(255,149,0,.3);
   border-radius: 8px; color: #ff9500; font-size: 11px; font-weight: 700;
   padding: 5px 8px; cursor: pointer; transition: all .2s; white-space: nowrap; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 4px; letter-spacing: .3px;
 }
 .sub-timer-btn svg, .btn-card-timer svg { flex-shrink: 0; }
-.sub-timer-btn:hover, .btn-card-timer:hover { background: rgba(255,149,0,.22); border-color: rgba(255,149,0,.55); }
-.sub-timer-btn.timer-running, .btn-card-timer.timer-running {
+.sub-timer-btn:hover { background: rgba(255,149,0,.18); border-color: rgba(255,149,0,.5); }
+.btn-card-timer:hover { background: rgba(255,149,0,.22); }
+.sub-timer-btn.timer-running {
+  background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.45);
+  color: #fca5a5; animation: timerPulse 1s ease-in-out infinite;
+}
+.btn-card-timer.timer-running {
   background: rgba(239,68,68,.2); border-color: rgba(239,68,68,.5);
   color: #fca5a5; animation: timerPulse 1s ease-in-out infinite;
 }

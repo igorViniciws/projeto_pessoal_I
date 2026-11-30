@@ -1150,12 +1150,28 @@ const _timers = {}; // key ↑ { remaining, interval, goalId, subId, label }
 
 function timerKey(goalId, subId) { return subId ? `${goalId}:${subId}` : goalId; }
 
+function fmtTimerHours(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${h}h${m > 0 ? m.toString().padStart(2,'0') : '00'}`;
+  return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+}
+
 function openTimer(goalId, subId, label, anchorEl) {
   const key = timerKey(goalId, subId);
   document.querySelectorAll('.timer-popup').forEach(p => p.remove());
 
   const existing = _timers[key];
-  const presets = [5,10,15,20,25,30,45,60];
+  // Presets em horas (valor em minutos internamente)
+  const presets = [
+    { label: '30min', min: 30 },
+    { label: '1h',    min: 60 },
+    { label: '1h30',  min: 90 },
+    { label: '2h',    min: 120 },
+    { label: '3h',    min: 180 },
+    { label: '4h',    min: 240 },
+  ];
   let selectedMin = existing ? Math.round(existing.remaining / 60) : null;
 
   const popup = document.createElement('div');
@@ -1164,11 +1180,9 @@ function openTimer(goalId, subId, label, anchorEl) {
   function buildHTML() {
     if (existing) {
       const r = _timers[key]?.remaining ?? existing.remaining;
-      const mm = Math.floor(r / 60).toString().padStart(2,'0');
-      const ss = (r % 60).toString().padStart(2,'0');
       return `
         <div class="tp-label">⏱ ${label}</div>
-        <div class="tp-running" id="tp-display-${key}">${mm}:${ss}</div>
+        <div class="tp-running" id="tp-display-${key}">${fmtTimerHours(r)}</div>
         <div class="tp-actions">
           <button class="tp-btn tp-stop" data-action="stop">■ Parar</button>
           <button class="tp-btn tp-restart" data-action="restart">↻ Reiniciar</button>
@@ -1176,9 +1190,9 @@ function openTimer(goalId, subId, label, anchorEl) {
     }
     return `
       <div class="tp-label">Temporizador · ${label}</div>
-      <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p?' tp-preset-active':''}" data-min="${p}">${p}min</button>`).join('')}</div>
+      <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p.min?' tp-preset-active':''}" data-min="${p.min}">${p.label}</button>`).join('')}</div>
       <div class="tp-custom-row">
-        <input class="tp-custom-input" id="tp-custom-${key}" type="number" min="1" max="180" placeholder="ou digite (min)" value="${selectedMin||''}">
+        <input class="tp-custom-input" id="tp-custom-${key}" type="number" min="0.5" max="12" step="0.5" placeholder="horas (ex: 1.5)" value="${selectedMin ? (selectedMin/60).toFixed(1).replace('.0','') : ''}">
         <button class="tp-start">▶ Iniciar</button>
       </div>`;
   }
@@ -1209,12 +1223,12 @@ function openTimer(goalId, subId, label, anchorEl) {
       });
     });
 
-    // Iniciar com input personalizado
+    // Iniciar com input personalizado (em horas)
     popup.querySelector('.tp-start')?.addEventListener('click', e => {
       e.stopPropagation();
       const inp = popup.querySelector(`#tp-custom-${key}`);
-      const mins = parseInt(inp?.value) || selectedMin || 25;
-      startTimer(key, goalId, subId, label, mins * 60);
+      const hrs = parseFloat(inp?.value) || (selectedMin ? selectedMin / 60 : 1);
+      startTimer(key, goalId, subId, label, Math.round(hrs * 3600));
       popup.remove();
     });
 
@@ -1260,12 +1274,6 @@ function startTimer(key, goalId, subId, label, seconds) {
   _timers[key].interval = setInterval(() => {
     _timers[key].remaining--;
     updateTimerBtn(key, _timers[key].remaining);
-    // Atualiza popup se aberto
-    const disp = document.getElementById(`tp-display-${key}`);
-    if (disp) {
-      const r = _timers[key].remaining;
-      disp.textContent = `${Math.floor(r/60).toString().padStart(2,'0')}:${(r%60).toString().padStart(2,'0')}`;
-    }
     if (_timers[key].remaining <= 0) {
       stopTimer(key);
       showTimerDone(label);
@@ -1280,17 +1288,23 @@ function stopTimer(key) {
   updateTimerBtn(key, null);
 }
 
+const _timerSVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
+
 function updateTimerBtn(key, remaining) {
   document.querySelectorAll(`[data-timerkey="${key}"]`).forEach(btn => {
+    const dur = btn.closest('[data-subid]')
+      ? (btn.closest('[data-subid]')?.querySelector?.('.sub-card-name') ? '' : '')
+      : '';
     if (remaining === null) {
-      btn.textContent = '⏱️';
+      btn.innerHTML = `${_timerSVG}<span>Iniciar timer</span>`;
       btn.classList.remove('timer-running');
     } else {
-      const m = Math.floor(remaining / 60).toString().padStart(2,'0');
-      const s = (remaining % 60).toString().padStart(2,'0');
-      btn.textContent = `${m}:${s}`;
+      btn.innerHTML = `${_timerSVG}<span>${fmtTimerHours(remaining)}</span>`;
       btn.classList.add('timer-running');
     }
+    // Update popup display if open
+    const disp = document.getElementById(`tp-display-${key}`);
+    if (disp && remaining !== null) disp.textContent = fmtTimerHours(remaining);
   });
 }
 
@@ -1322,24 +1336,21 @@ function renderSubs(goal) {
     const timerLabel = timer
       ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}`
       : '⏱️';
-    const timerIcon = timer
-      ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`
-      : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
-    const timerDisplay = timer
-      ? `${Math.floor(timer.remaining/60).toString().padStart(2,'0')}:${(timer.remaining%60).toString().padStart(2,'0')}`
-      : (s.duration || '');
+    const timerSVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
+    const timerRunDisplay = timer ? fmtTimerHours(timer.remaining) : null;
     return `<div class="sub-card ${done?'sub-done':''}" data-subid="${s.id}">
       <div class="sub-card-top">
         <span class="sub-card-icon">${s.icon}</span>
         <div class="sub-card-actions">
-          <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">
-            ${timerIcon}${timerDisplay ? `<span>${timerDisplay}</span>` : ''}
-          </button>
           <button class="sub-card-edit" data-subid="${s.id}" title="Editar">✏️</button>
           <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
         </div>
       </div>
       <div class="sub-card-name">${esc(s.name)}</div>
+      <button class="sub-timer-btn ${timer?'timer-running':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador">
+        ${timerSVG}
+        <span>${timerRunDisplay || (s.duration ? s.duration : 'Iniciar timer')}</span>
+      </button>
       <div class="sub-card-stats">
         <div class="sub-mini-stat">
           <div class="sub-mini-num ${streak===0?'dead':''}">${streak}</div>
