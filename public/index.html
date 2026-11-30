@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=101">
+  <link rel="stylesheet" href="style.css?v=102">
 </head>
 <body>
 
@@ -513,14 +513,40 @@
         </div>
       </div>
 
-      <!-- 7. Prazo -->
+      <!-- 7. Frequência -->
       <div class="form-group">
-        <label>📅 Prazo <span class="label-hint">(opcional)</span></label>
-        <div class="datepicker-wrap">
-          <button type="button" class="datepicker-btn" id="goalDeadlineBtn">Selecionar data</button>
-          <button type="button" class="datepicker-clear" id="goalDeadlineClear" style="display:none">✕</button>
-          <input type="hidden" id="goalDeadline">
+        <label>🔁 Frequência</label>
+        <div class="freq-options">
+          <button type="button" class="freq-btn active" data-freq="daily">Diário</button>
+          <button type="button" class="freq-btn" data-freq="weekly">Semanal</button>
+          <button type="button" class="freq-btn" data-freq="monthly">Mensal</button>
+          <button type="button" class="freq-btn" data-freq="once">Único</button>
         </div>
+        <div class="freq-sub" id="freqWeekly" style="display:none">
+          <p class="freq-hint">Quais dias da semana?</p>
+          <div class="weekday-btns">
+            <button type="button" class="weekday-btn" data-day="0">Dom</button>
+            <button type="button" class="weekday-btn" data-day="1">Seg</button>
+            <button type="button" class="weekday-btn" data-day="2">Ter</button>
+            <button type="button" class="weekday-btn" data-day="3">Qua</button>
+            <button type="button" class="weekday-btn" data-day="4">Qui</button>
+            <button type="button" class="weekday-btn" data-day="5">Sex</button>
+            <button type="button" class="weekday-btn" data-day="6">Sáb</button>
+          </div>
+        </div>
+        <div class="freq-sub" id="freqMonthly" style="display:none">
+          <p class="freq-hint">Dia do mês:</p>
+          <input type="number" id="freqMonthDay" class="freq-day-input" min="1" max="31" value="1">
+        </div>
+        <div class="freq-sub" id="freqOnce" style="display:none">
+          <p class="freq-hint">Data:</p>
+          <div class="datepicker-wrap">
+            <button type="button" class="datepicker-btn" id="goalDeadlineBtn">Selecionar data</button>
+            <button type="button" class="datepicker-clear" id="goalDeadlineClear" style="display:none">✕</button>
+            <input type="hidden" id="goalDeadline">
+          </div>
+        </div>
+        <input type="hidden" id="goalFrequency" value="daily">
       </div>
 
       <div class="form-actions">
@@ -675,7 +701,7 @@
   </div>
 </div>
 
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
