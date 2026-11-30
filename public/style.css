@@ -803,9 +803,9 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-delete-goal:active { transform: scale(.97); }
 
 /* ===== MODALS ===== */
-.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 300; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(8px); overflow-y: auto; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 300; align-items: flex-start; justify-content: center; padding: 16px; backdrop-filter: blur(8px); overflow-y: auto; }
 .modal-overlay.active { display: flex; }
-.modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; animation: popIn .2s cubic-bezier(.34,1.56,.64,1); }
+.modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; animation: popIn .2s cubic-bezier(.34,1.56,.64,1); margin: auto 0; }
 .modal-sm { max-width: 380px; padding: 24px; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 24px 24px 0; margin-bottom: 20px; }
 .modal-header h2 { font-size: 20px; font-weight: 800; }
@@ -2004,6 +2004,9 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 /* --- Chat aberto no mobile: painel cobre a bottom nav --- */
 @media (max-width: 767px) {
   .chat-panel.open { bottom: 0 !important; z-index: 400 !important; }
+  /* Detail modal full-screen no mobile para acomodar muitas subcategorias */
+  #detailOverlay { padding: 0; align-items: flex-start; }
+  #detailOverlay .modal { border-radius: 0; max-height: 100dvh; height: 100dvh; max-width: 100%; margin: 0; }
 }
 
 /* --- Mobile pequeno < 400px (iPhone SE, Android compacto) --- */
