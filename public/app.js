@@ -1539,6 +1539,20 @@ function renderSubs(goal) {
   }));
 }
 
+// ---- Book list helpers ----
+function loadBookList(group) {
+  try { return JSON.parse(localStorage.getItem('bookList_' + group) || '[]'); } catch { return []; }
+}
+function saveBookList(group, list) {
+  try { localStorage.setItem('bookList_' + group, JSON.stringify(list)); } catch {}
+}
+function loadBookDone(group) {
+  try { return JSON.parse(localStorage.getItem('bookDone_' + group) || '[]'); } catch { return []; }
+}
+function saveBookDone(group, list) {
+  try { localStorage.setItem('bookDone_' + group, JSON.stringify(list)); } catch {}
+}
+
 // ---- Water log helpers ----
 function loadWaterLog(dateStr) {
   try { return JSON.parse(localStorage.getItem('waterLog_' + dateStr) || '[]'); } catch { return []; }
@@ -3811,6 +3825,39 @@ function _cleanupDetailTimer(name) {
   if (_groupTimerIntervals[name]) { clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name]; }
 }
 
+function _buildBookListHtml(group) {
+  const toRead = loadBookList(group);
+  const done   = loadBookDone(group);
+  const toReadRows = toRead.length
+    ? toRead.map(b =>
+        `<div class="bl-item" data-bid="${b.id}">
+           <button class="bl-check" data-bid="${b.id}" title="Marcar como lido">✓</button>
+           <span class="bl-title">${b.title}</span>
+           <button class="bl-remove" data-bid="${b.id}" title="Remover">✕</button>
+         </div>`
+      ).join('')
+    : `<div class="bl-empty">Nenhum livro na lista</div>`;
+  const doneRows = done.length
+    ? done.slice().reverse().map(b =>
+        `<div class="bl-done-row"><span class="bl-done-title">${b.title}</span><span class="bl-done-date">${b.date}</span></div>`
+      ).join('')
+    : `<div class="bl-empty">Nenhum livro lido ainda</div>`;
+  return `
+    <div class="bl-wrap">
+      <div class="bl-header">
+        <span class="bl-section-title">📚 Lista de Leitura</span>
+        <span class="bl-counts">${toRead.length} para ler · ${done.length} lido${done.length!==1?'s':''}</span>
+      </div>
+      <div class="bl-add-row">
+        <input class="bl-input" id="blInput" placeholder="Título do livro..." type="text">
+        <button class="bl-add-btn" id="blAddBtn">+</button>
+      </div>
+      <div class="bl-list" id="blList">${toReadRows}</div>
+      <button class="bl-hist-toggle" id="blHistToggle">📖 Já li (${done.length})</button>
+      <div class="bl-history" id="blHistory" style="display:none">${doneRows}</div>
+    </div>`;
+}
+
 function openCategoryDetail(name) {
   const cat = allCategories().find(c => c.name === name);
   if (!cat) return;
@@ -3866,6 +3913,7 @@ function openCategoryDetail(name) {
             <input id="cdGoalInput" type="number" min="1" max="300" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:70px;font-size:13px;">
           </div>
           ${groupSparkline(name, goal*60)}
+          ${_buildBookListHtml(name)}
         </div>`;
     } else if (cat.type === 'sleep') {
       const goal = curMeta.goal || 8;
@@ -4040,6 +4088,48 @@ function openCategoryDetail(name) {
       localStorage.removeItem(`__timerDone_${name}_${today()}`);
       setGroupValue(name, 0); rerender(); renderCheckDaily();
     });
+
+    // book list (exercise type)
+    if (cat.type === 'exercise') {
+      document.getElementById('blAddBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('blInput');
+        const title = inp?.value.trim();
+        if (!title) return;
+        const list = loadBookList(name);
+        list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), title });
+        saveBookList(name, list);
+        rerender();
+      });
+      document.getElementById('blInput')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('blAddBtn')?.click();
+      });
+      overlay.querySelectorAll('.bl-check[data-bid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bid = btn.dataset.bid;
+          let list = loadBookList(name);
+          const book = list.find(b => b.id === bid);
+          if (!book) return;
+          list = list.filter(b => b.id !== bid);
+          saveBookList(name, list);
+          const doneList = loadBookDone(name);
+          doneList.push({ title: book.title, date: today() });
+          saveBookDone(name, doneList);
+          rerender();
+        });
+      });
+      overlay.querySelectorAll('.bl-remove[data-bid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bid = btn.dataset.bid;
+          const list = loadBookList(name).filter(b => b.id !== bid);
+          saveBookList(name, list);
+          rerender();
+        });
+      });
+      document.getElementById('blHistToggle')?.addEventListener('click', () => {
+        const h = document.getElementById('blHistory');
+        if (h) h.style.display = h.style.display === 'none' ? 'block' : 'none';
+      });
+    }
 
     // sleep — inputs de texto HH:MM
     function parseSleepTime(val) {
