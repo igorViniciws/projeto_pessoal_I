@@ -363,11 +363,7 @@ function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false, 
     <div class="dh-contrib-wrap">
       ${label ? `<div class="dh-sub-label">${label}</div>` : ''}
       <div class="dh-contrib-inner">
-        <div class="dh-row-labels">${dayLabels}</div>
-        <div class="dh-contrib-right">
-          ${monthsHtml ? `<div class="dh-months-row">${monthsHtml}</div>` : ''}
-          <div class="dh-contrib-grid">${cells}</div>
-        </div>
+        <div class="dh-contrib-grid">${cells}</div>
       </div>
       <div class="dh-footer">
         <span class="dh-progress-bar-wrap"><span class="dh-progress-bar-fill" style="width:${pct}%"></span></span>
@@ -378,10 +374,12 @@ function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false, 
 
 function _buildCells(set, startD, totalDays, todayStr) {
   let done = 0;
-  // Padding para alinhar ao dia da semana correto (0=Dom, 1=Seg, ...)
-  const startDow = startD.getDay(); // 0–6
+  const startDow = startD.getDay();
   const spacers = Array.from({length: startDow}, () =>
     `<div class="dh-cell dh-spacer"></div>`).join('');
+
+  let lastMonth = startD.getMonth();
+  let colIdx = startDow;
 
   const cells = Array.from({length: totalDays}, (_, i) => {
     const d = new Date(startD); d.setDate(d.getDate() + i);
@@ -390,18 +388,27 @@ function _buildCells(set, startD, totalDays, todayStr) {
     const isFuture = ds > todayStr;
     const isToday = ds === todayStr;
     if (isDone) done++;
+    const dow = d.getDay();
+    // Month separator: insert invisible spacer column when month changes at start of week (Dom)
+    let sep = '';
+    if (i > 0 && dow === 0 && d.getMonth() !== lastMonth) {
+      // Insert 7 spacer cells to create a gap column between months
+      sep = Array.from({length: 7}, () => `<div class="dh-cell dh-spacer dh-month-gap"></div>`).join('');
+    }
+    lastMonth = d.getMonth();
+    colIdx++;
     let cls = 'dh-cell';
     if (isFuture) cls += ' dh-future';
     else if (isDone) cls += ' dh-done';
     if (isToday) cls += ' dh-today';
-    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}"></div>`;
+    return sep + `<div class="${cls}" title="${ds}${isDone?' ✓':''}"></div>`;
   }).join('');
   return { cells: spacers + cells, done };
 }
 
 // Heatmap baseado no prazo de conclusão: N quadradinhos = N dias do início ao prazo
 function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
-  if (!deadline) return miniHeatmap28(checkIns);
+  if (!deadline || deadline.startsWith('freq:')) return miniHeatmap28(checkIns);
   const set = new Set(checkIns || []);
   const todayStr = today();
   const startStr = deadline >= todayStr ? todayStr : (createdAt || todayStr).split('T')[0];
@@ -648,6 +655,21 @@ function durationPill(d) {
   return `<span class="duration-pill">⏱️ ${d}/sessão</span>`;
 }
 
+function freqBadge(deadline) {
+  if (!deadline || !deadline.startsWith('freq:')) return '';
+  const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  if (deadline.startsWith('freq:weekly')) {
+    const dayPart = deadline.replace('freq:weekly:', '').replace('freq:weekly', '');
+    const days = dayPart ? dayPart.split(',').map(d => DAY_NAMES[+d]).join(', ') : '';
+    return `<span class="freq-badge">📆 Semanal${days ? ': ' + days : ''}</span>`;
+  }
+  if (deadline.startsWith('freq:monthly')) {
+    const day = deadline.split(':')[2] || '';
+    return `<span class="freq-badge">📅 Mensal${day ? ': dia ' + day : ''}</span>`;
+  }
+  return '';
+}
+
 function renderCard(goal) {
   const s = goal.streak || 0;
   const doneToday = goal.checkedInToday;
@@ -664,6 +686,7 @@ function renderCard(goal) {
           <div class="card-title">${esc(goal.title)}</div>
           <div class="card-why">"${esc(goal.why)}"</div>
           ${durationPill(goal.duration)}
+          ${freqBadge(goal.deadline)}
         </div>
       </div>
       <div class="card-stats">
@@ -854,7 +877,8 @@ async function quickCheckin(id) {
     const g = goals.find(g => g.id === id);
     if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
     renderGoals(); loadStats();
-    const ctx = g ? { title: g.title, why: g.why } : null;
+    const rate = g ? completionRate(g.checkIns, 30) : 0;
+    const ctx = g ? { title: g.title, why: g.why, streak: d.streak, rate30: rate, longestStreak: d.longestStreak } : null;
     showCelebration(d.streak, false, id, today(), ctx);
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
   } else { showToast(d.error, 'error'); }
@@ -900,9 +924,28 @@ function populateDetail(goal) {
   const detailPrazoAuto = document.getElementById('detailPrazoAuto');
 
   let effectiveDeadline = goal.deadline || '';
+  const goalFreq = goal.deadline || '';
+  const isWeeklyFreq = goalFreq.startsWith('freq:weekly');
+  const isMonthlyFreq = goalFreq.startsWith('freq:monthly');
+  const isFreqBased = isWeeklyFreq || isMonthlyFreq || goalFreq === 'freq:daily' || goalFreq === 'freq:once';
+  const prazoRow = document.getElementById('detailPrazoRow');
 
-  if (hasSubs2) {
+  if (isWeeklyFreq) {
+    // Oculta PRAZO e mostra dias da semana selecionados
+    if (prazoRow) prazoRow.style.display = 'none';
+    if (detailPrazoManual) detailPrazoManual.style.display = 'none';
+    if (detailPrazoAuto) {
+      const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+      const dayPart = goalFreq.replace('freq:weekly:','').replace('freq:weekly','');
+      const dayLabels = dayPart ? dayPart.split(',').map(d => DAY_NAMES[+d]).join(' · ') : 'Seg · Ter · Qua · Qui · Sex';
+      detailPrazoAuto.style.display = '';
+      detailPrazoAuto.style.opacity = '1';
+      detailPrazoAuto.textContent = `📆 ${dayLabels}`;
+    }
+    effectiveDeadline = '';
+  } else if (hasSubs2) {
     // Bloqueia edição manual e mostra prazo calculado das subcategorias
+    if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = 'none';
     const subDeadlines = subs.map(s => s.deadline).filter(Boolean).sort();
     if (subDeadlines.length > 0) {
@@ -920,6 +963,7 @@ function populateDetail(goal) {
     }
   } else {
     // Modo manual
+    if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = '';
     if (detailPrazoAuto) detailPrazoAuto.style.display = 'none';
     if (dlHidden) dlHidden.value = goal.deadline || '';
@@ -957,6 +1001,9 @@ function populateDetail(goal) {
     } else {
       hm28.innerHTML = deadlineHeatmap(goal.checkIns, goal.createdAt, goal.deadline);
     }
+    // Clique abre popup ampliado
+    hm28.onclick = () => openHeatmapPopup(goal, hasSubs2, subs, effectiveCheckIns);
+    hm28.style.cursor = 'pointer';
   }
   const sp = document.getElementById('dcSparkline');
   if (sp) sp.innerHTML = sparkline4w(effectiveCheckIns);
@@ -1008,6 +1055,31 @@ function populateDetail(goal) {
 }
 
 // ---- Heatmap dinâmico ----
+function openHeatmapPopup(goal, hasSubs, subs, effectiveCheckIns) {
+  const existing = document.getElementById('heatmapPopupOverlay');
+  if (existing) existing.remove();
+
+  const contentHtml = hasSubs
+    ? categoryDeadlineHeatmap(subs)
+    : deadlineHeatmap(effectiveCheckIns, goal.createdAt, goal.deadline, true);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'heatmapPopupOverlay';
+  overlay.innerHTML = `
+    <div class="hpop-modal">
+      <div class="hpop-header">
+        <span class="hpop-title">📅 Progresso por Prazo</span>
+        <button class="hpop-close" id="hpopClose">✕</button>
+      </div>
+      <div class="hpop-body">${contentHtml}</div>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.remove();
+  document.getElementById('hpopClose').addEventListener('click', close);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+}
+
 function renderHeatmap365(checkIns, notes, createdAt, deadline) {
   const set = new Set(checkIns || []);
   const todayStr = today();
@@ -1015,7 +1087,7 @@ function renderHeatmap365(checkIns, notes, createdAt, deadline) {
   if (!wrap) return;
 
   // Define janela: início = criação da meta (ou 365d atrás), fim = prazo ou hoje
-  const hasPrazo = deadline && deadline >= todayStr;
+  const hasPrazo = deadline && !deadline.startsWith('freq:') && deadline >= todayStr;
   const end = hasPrazo ? new Date(deadline) : new Date(todayStr);
   const start = createdAt ? new Date(createdAt) : (() => { const d = new Date(todayStr); d.setDate(d.getDate() - 364); return d; })();
 
@@ -2101,6 +2173,10 @@ function resetAddSubForm() {
   document.getElementById('addSubFreqMonthly').style.display = 'none';
   document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach((b,i) => b.classList.toggle('active', i===0));
   document.querySelectorAll('.add-sub-weekdays .weekday-btn').forEach(b => b.classList.remove('active'));
+  const dl = document.getElementById('addSubDeadline'); if (dl) dl.value = '';
+  const dlS = document.getElementById('addSubStart'); if (dlS) dlS.value = '';
+  const rb = document.getElementById('addSubRangeBtn'); if (rb) { rb.textContent = '📅 Selecionar período'; rb.classList.remove('datepicker-btn-active'); }
+  _toggleFreqForDeadline(false);
   _subIconVal = '📒';
   const btn = document.getElementById('subIconBtn');
   if (btn) btn.textContent = '📒';
@@ -2122,12 +2198,50 @@ function getAddSubFrequency() {
 
 document.getElementById('btnAddSub').addEventListener('click', () => {
   const m = document.getElementById('addSubModal');
-  document.body.appendChild(m); // move to body so position:fixed works on iOS inside scrollable modal
+  document.body.appendChild(m);
   m.style.display = 'flex';
   document.getElementById('subName').focus();
   _attachWeekdayBtns(m);
   _attachAddSubFreqBtns(m);
+  // Range picker — conecta botão
+  const rangeBtn = document.getElementById('addSubRangeBtn');
+  if (rangeBtn) {
+    const rb = rangeBtn.cloneNode(true); rangeBtn.parentNode.replaceChild(rb, rangeBtn);
+    rb.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const s = document.getElementById('addSubStart').value || null;
+      const en = document.getElementById('addSubDeadline').value || null;
+      openRangeCalendar(s, en, this, (s2, e2) => {
+        document.getElementById('addSubStart').value = s2 || '';
+        document.getElementById('addSubDeadline').value = e2 || '';
+        if (s2 && e2) {
+          rb.textContent = `📅 ${formatCalDate(s2)} → ${formatCalDate(e2)}`;
+          rb.classList.add('datepicker-btn-active');
+        } else {
+          rb.textContent = '📅 Selecionar período';
+          rb.classList.remove('datepicker-btn-active');
+        }
+        _toggleFreqForDeadline(!!(s2 || e2));
+      });
+    });
+  }
 });
+
+function _toggleFreqForDeadline(hasDeadline) {
+  document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(btn => {
+    const f = btn.dataset.freq;
+    if (f === 'weekly' || f === 'monthly') {
+      btn.style.display = hasDeadline ? 'none' : '';
+      if (hasDeadline && btn.classList.contains('active')) {
+        btn.classList.remove('active');
+        const daily = document.querySelector('#addSubFreqRow .sub-edit-freq-btn[data-freq="daily"]');
+        if (daily) daily.classList.add('active');
+        document.getElementById('addSubFreqWeekly').style.display = 'none';
+        document.getElementById('addSubFreqMonthly').style.display = 'none';
+      }
+    }
+  });
+}
 
 function _attachWeekdayBtns(root) {
   root.querySelectorAll('.weekday-btn').forEach(btn => {
@@ -2185,7 +2299,7 @@ document.getElementById('btnSaveSub').addEventListener('click', async () => {
   const frequency = getAddSubFrequency();
   const r = await fetch(`/api/goals/${currentDetailGoal.id}/subcategories`, {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ name, icon, duration: duration || null, frequency, startDate: null, deadline: null })
+    body: JSON.stringify({ name, icon, duration: duration || null, frequency, startDate: document.getElementById('addSubStart')?.value || null, deadline: document.getElementById('addSubDeadline')?.value || null })
   });
   const sub = await r.json();
   if (r.ok) {
@@ -2214,7 +2328,8 @@ document.getElementById('btnMainCheckin').addEventListener('click', async () => 
     if (idx >= 0) { goals[idx] = goal; renderGoals(); }
     populateDetail(goal);
     loadStats();
-    showCelebration(d.streak, false, currentDetailGoal.id, today(), { title: goal.title, why: goal.why });
+    const rate2 = completionRate(goal.checkIns, 30);
+    showCelebration(d.streak, false, currentDetailGoal.id, today(), { title: goal.title, why: goal.why, streak: d.streak, rate30: rate2, longestStreak: d.longestStreak });
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
   } else { showToast(d.error, 'error'); }
 });
@@ -2429,8 +2544,8 @@ let _pendingSubFreq = 'daily';
       container.querySelectorAll('.psd-freq-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       _pendingSubFreq = btn.dataset.freq;
-      document.getElementById('psdFreqWeekly').style.display  = _pendingSubFreq === 'weekly'  ? '' : 'none';
-      document.getElementById('psdFreqMonthly').style.display = _pendingSubFreq === 'monthly' ? '' : 'none';
+          document.getElementById('psdFreqWeekly')?.style && (document.getElementById('psdFreqWeekly').style.display  = _pendingSubFreq === 'weekly'  ? '' : 'none');
+      document.getElementById('psdFreqMonthly')?.style && (document.getElementById('psdFreqMonthly').style.display = _pendingSubFreq === 'monthly' ? '' : 'none');
     });
   });
   container.querySelectorAll('.psd-weekdays .weekday-btn').forEach(btn => {
@@ -2458,8 +2573,8 @@ function resetPsdFreq() {
   if (container) container.querySelectorAll('.psd-freq-btn').forEach(b => b.classList.remove('active'));
   const dailyBtn = container ? container.querySelector('.psd-freq-btn[data-freq="daily"]') : null;
   if (dailyBtn) dailyBtn.classList.add('active');
-  document.getElementById('psdFreqWeekly').style.display = 'none';
-  document.getElementById('psdFreqMonthly').style.display = 'none';
+  const _fw = document.getElementById('psdFreqWeekly'); if (_fw) _fw.style.display = 'none';
+  const _fm = document.getElementById('psdFreqMonthly'); if (_fm) _fm.style.display = 'none';
   document.querySelectorAll('.psd-weekdays .weekday-btn').forEach(b => b.classList.remove('active'));
 }
 
@@ -2624,12 +2739,7 @@ function closeModal() {
 document.getElementById('btnAdd').addEventListener('click', openModal);
 document.getElementById('btnAddEmpty').addEventListener('click', openModal);
 document.getElementById('btnOfensivaGlobal').addEventListener('click', () => openOfensivaModal());
-(function() {
-  const btn = document.getElementById('btnSoundToggle');
-  function updateBtn() { btn.textContent = SoundFX.enabled ? '🔊' : '🔇'; btn.classList.toggle('muted', !SoundFX.enabled); }
-  updateBtn();
-  btn.addEventListener('click', () => { SoundFX.toggle(); updateBtn(); });
-})();
+SoundFX.enabled = true;
 document.getElementById('btnCloseModal').addEventListener('click', closeModal);
 document.getElementById('btnCancelModal').addEventListener('click', closeModal);
 document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
@@ -3347,8 +3457,6 @@ const PRESET_CATEGORIES = [
     items:[ {id:'water',icon:'💧',label:'2.500 ml de água',type:'water',goal:2500} ] },
   { name:'Relaxamento',      icon:'🌿', color:'#10b981', type:'exercise', goal:20,
     items:[ {id:'sun',icon:'☀️',label:'Tomar sol'}, {id:'noscreen',icon:'🔥',label:'Sem tela 1h antes de dormir'} ] },
-  { name:'Estudo',           icon:'📚', color:'#eab308', type:'exercise', goal:60,
-    items:[ {id:'study',icon:'📖',label:'Sessão de estudo'} ] },
   { name:'Meditação',        icon:'🧘', color:'#ec4899', type:'exercise', goal:15,
     items:[ {id:'meditate',icon:'🧘',label:'Meditar'} ] },
   { name:'Leitura',          icon:'📖', color:'#f59e0b', type:'exercise', goal:20,
@@ -4047,12 +4155,14 @@ function openCategoryDetail(name) {
           ${/leitura/i.test(name) || ['📚','📖','📕','📗','📘'].includes(cat.icon) ? _buildBookListHtml(name) : ''}
         </div>`;
     } else if (cat.type === 'sleep') {
-      const goal = curMeta.goal || 8;
+      const rawGoal = curMeta.goal || 8;
+      const goal = rawGoal > 24 ? Math.round(rawGoal / 60) : rawGoal; // corrige se salvo em minutos
       const stored = getGroupValue(name);
       const hrs = stored ? (stored/60).toFixed(1) : null;
       const pct = stored ? Math.min(100, Math.round((stored/(goal*60))*100)) : 0;
       const sleepEmoji = !stored ? '😴' : pct >= 100 ? '🌟' : pct >= 75 ? '😊' : pct >= 50 ? '😐' : '😪';
       const savedFrom = localStorage.getItem(`__sleepFrom_${today()}`) || '22:00';
+      const savedWake = localStorage.getItem(`__sleepWake_${today()}`) || '';
 
       widgetHtml = `
         <div class="cat-detail-widget sleep-widget">
@@ -4074,7 +4184,7 @@ function openCategoryDetail(name) {
             <div class="sleep-input-sep">→</div>
             <div class="sleep-input-block">
               <label class="sleep-input-lbl">☀️ Acordou</label>
-              <div class="sleep-wake-display" id="cdSleepWake">—</div>
+              <input id="cdSleepWake" class="sleep-time-input" type="text" inputmode="numeric" maxlength="5" placeholder="07:00" value="${savedWake}">
             </div>
           </div>
           <div class="sleep-goal-row">
@@ -4296,7 +4406,30 @@ function openCategoryDetail(name) {
     }
 
     // sleep — inputs de texto HH:MM
-    function calcSleep() {
+    function calcSleepFromWake() {
+      // Calcula duração pela diferença entre Dormiu e Acordou
+      const fromEl = document.getElementById('cdSleepFrom');
+      const wakeEl = document.getElementById('cdSleepWake');
+      const goalEl = document.getElementById('cdGoalInput');
+      if (!fromEl || !wakeEl) return;
+      const { h: fH, m: fM } = parseTimeStr(fromEl.value);
+      const { h: wH, m: wM } = parseTimeStr(wakeEl.value);
+      if (!wakeEl.value || wakeEl.value === '__:__') return;
+      let sleepMins = fH * 60 + fM;
+      let wakeMins  = wH * 60 + wM;
+      let diff = wakeMins - sleepMins;
+      if (diff <= 0) diff += 24 * 60; // passou da meia-noite
+      const diffH = +(diff / 60).toFixed(1);
+      const diffHRounded = Math.round(diffH);
+      if (goalEl) goalEl.value = diffHRounded;
+      setGroupMeta(name, { goal: diffHRounded }); // salva meta em horas
+      localStorage.setItem(`__sleepFrom_${today()}`, formatTimeStr(fH, fM));
+      localStorage.setItem(`__sleepWake_${today()}`, formatTimeStr(wH, wM));
+      setGroupValue(name, diff);
+      renderCheckDaily();
+    }
+    function calcSleepFromGoal() {
+      // Calcula Acordou pela hora de dormir + meta
       const fromEl = document.getElementById('cdSleepFrom');
       const wakeEl = document.getElementById('cdSleepWake');
       const goalEl = document.getElementById('cdGoalInput');
@@ -4306,28 +4439,32 @@ function openCategoryDetail(name) {
       const sleepMins = h * 60 + m;
       const wakeMins  = (sleepMins + Math.round(goalH * 60)) % (24 * 60);
       const wH = Math.floor(wakeMins / 60), wM = wakeMins % 60;
-      if (wakeEl) wakeEl.textContent = formatTimeStr(wH, wM);
+      if (wakeEl && !wakeEl.value) wakeEl.value = formatTimeStr(wH, wM);
       localStorage.setItem(`__sleepFrom_${today()}`, formatTimeStr(h, m));
       setGroupValue(name, Math.round(goalH * 60));
       renderCheckDaily();
     }
     attachTimeInput(document.getElementById('cdSleepFrom'), (val, isBlur) => {
-      calcSleep();
-      if (isBlur) {
-        const prevVal = getGroupValue(name);
-        rerender();
+      const prevVal = getGroupValue(name);
+      calcSleepFromGoal();
+      if (isBlur && prevVal === 0 && getGroupValue(name) > 0) {
         const goalH = getGroupMeta(name).goal || 8;
-        const newVal = getGroupValue(name);
-        if (prevVal === 0 && newVal > 0) {
-          setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
-        }
+        setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
+      }
+    });
+    attachTimeInput(document.getElementById('cdSleepWake'), (val, isBlur) => {
+      const prevVal = getGroupValue(name);
+      calcSleepFromWake();
+      if (isBlur && prevVal === 0 && getGroupValue(name) > 0) {
+        const goalH = getGroupMeta(name).goal || 8;
+        setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
       }
     });
     document.getElementById('cdGoalInput')?.addEventListener('change', () => {
       const v = parseFloat(document.getElementById('cdGoalInput')?.value);
-      if (v > 0) { setGroupMeta(name, { goal: v }); calcSleep(); rerender(); }
+      if (v > 0) { setGroupMeta(name, { goal: v }); calcSleepFromGoal(); rerender(); }
     });
-    calcSleep();
+    calcSleepFromGoal();
 
     // water — novo design
     function getWaterItem() { return cat.items.find(i => i.type === 'water' || i.id === 'water'); }

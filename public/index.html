@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=142">
+  <link rel="stylesheet" href="style.css?v=162">
 </head>
 <body>
 
@@ -29,8 +29,7 @@
     </div>
     <button class="btn-report-header" id="btnOpenReport" title="Relatório do Ignis">📊 Relatório</button>
     <button class="btn-ofensiva-global" id="btnOfensivaGlobal" title="Iniciar Ofensiva">⚔️ Ofensiva</button>
-    <button class="btn-sound-toggle" id="btnSoundToggle" title="Som">🔊</button>
-    <button class="btn-add" id="btnAdd">+ Nova Meta</button>
+<button class="btn-add" id="btnAdd">+ Nova Meta</button>
   </div>
 </header>
 
@@ -328,7 +327,7 @@
     <div class="detail-header">
       <div class="detail-flame-wrap" id="detailFlame"></div>
       <div class="detail-title-wrap">
-        <div class="detail-category" id="detailCategory"></div>
+        <div class="detail-category" id="detailCategory" style="display:none"></div>
         <h2 class="detail-title" id="detailTitle"></h2>
         <div class="detail-why" id="detailWhy"></div>
       </div>
@@ -438,6 +437,10 @@
           <div id="addSubFreqMonthly" style="display:none;margin-bottom:8px">
             <label class="freq-day-label">Dia do mês: <input type="number" id="addSubFreqMonthDay" class="freq-day-input" min="1" max="31" value="1"></label>
           </div>
+          <div class="sub-edit-picker-label" style="margin-top:4px">📅 Período de ativação</div>
+          <button type="button" class="psd-range-btn" id="addSubRangeBtn">📅 Selecionar período</button>
+          <input type="hidden" id="addSubStart">
+          <input type="hidden" id="addSubDeadline">
           <div class="sub-edit-actions">
             <button class="btn-sm-cancel" id="btnCancelSub2">Cancelar</button>
             <button class="btn-sm-save" id="btnSaveSub">💾 Salvar</button>
@@ -510,37 +513,9 @@
           <div class="sub-icon-btn" id="pendingSubIconBtn">📌</div>
           <input type="text" id="pendingSubName" placeholder="Ex: Treino A, Cálculo I, Peito..." maxlength="40">
         </div>
-        <div class="pending-sub-dates">
-          <div class="psd-section">
-            <span class="psd-icon">🔁</span>
-            <span class="psd-label">FREQUÊNCIA</span>
-          </div>
-          <div class="psd-freq-options">
-            <button type="button" class="psd-freq-btn active" data-freq="daily">Diário</button>
-            <button type="button" class="psd-freq-btn" data-freq="weekly">Semanal</button>
-            <button type="button" class="psd-freq-btn" data-freq="monthly">Mensal</button>
-            <button type="button" class="psd-freq-btn" data-freq="once">Único</button>
-          </div>
-          <div class="psd-freq-sub" id="psdFreqWeekly" style="display:none">
-            <p class="psd-hint">Quais dias da semana?</p>
-            <div class="weekday-btns psd-weekdays">
-              <button type="button" class="weekday-btn" data-day="0">Dom</button>
-              <button type="button" class="weekday-btn" data-day="1">Seg</button>
-              <button type="button" class="weekday-btn" data-day="2">Ter</button>
-              <button type="button" class="weekday-btn" data-day="3">Qua</button>
-              <button type="button" class="weekday-btn" data-day="4">Qui</button>
-              <button type="button" class="weekday-btn" data-day="5">Sex</button>
-              <button type="button" class="weekday-btn" data-day="6">Sáb</button>
-            </div>
-          </div>
-          <div class="psd-freq-sub" id="psdFreqMonthly" style="display:none">
-            <p class="psd-hint">Dia do mês:</p>
-            <input type="number" id="psdFreqMonthDay" class="freq-day-input" min="1" max="31" value="1">
-          </div>
-
-          <input type="hidden" id="pendingSubStart">
-          <input type="hidden" id="pendingSubEnd">
-        </div>
+        <input type="hidden" id="pendingSubStart">
+        <input type="hidden" id="pendingSubEnd">
+        <input type="hidden" id="psdFreqMonthDay" value="1">
         <button type="button" class="btn-add-pending-sub" id="btnAddPendingSub">+ Adicionar</button>
       </div>
 
@@ -781,7 +756,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=143"></script>
+<script src="app.js?v=159"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

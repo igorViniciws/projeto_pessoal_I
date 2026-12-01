@@ -684,17 +684,30 @@ app.post('/api/chat/phrase', async (req, res) => {
     let systemPrompt;
     if (goalCtx && (goalCtx.title || goalCtx.subName)) {
       const what = goalCtx.subName ? `a subcategoria "${goalCtx.subName}" da meta "${goalCtx.title}"` : `a meta "${goalCtx.title}"`;
-      const why = goalCtx.why ? ` A motivação dela para essa meta é: "${goalCtx.why}".` : '';
-      const streakNote = streak > 1 ? ` Streak atual: ${streak} dias.` : '';
+      const why = goalCtx.why ? ` A motivação dela: "${goalCtx.why}".` : '';
+      const streakNote = streak > 1 ? ` Streak atual: ${streak} dias seguidos.` : '';
+      const rate = goalCtx.rate30 != null ? ` Taxa de conclusão nos últimos 30 dias: ${goalCtx.rate30}%.` : '';
+      const longest = goalCtx.longestStreak > 1 ? ` Recorde pessoal: ${goalCtx.longestStreak} dias.` : '';
       const donePart = allDone ? 'completou TODAS as subcategorias hoje' : `fez check-in em ${what}`;
-      systemPrompt = `Você é o Ignis, amigo e assistente do IGNITE. A pessoa acabou de fazer check-in — ${donePart}.${why}${streakNote}
+
+      // Tom baseado no desempenho
+      let performanceTone = '';
+      const r = goalCtx.rate30 || 0;
+      if (r >= 80) performanceTone = 'O desempenho dela está EXCELENTE — reconheça isso com energia alta.';
+      else if (r >= 50) performanceTone = 'O desempenho está bom mas pode melhorar — seja encorajador com um toque desafiador.';
+      else if (r >= 20) performanceTone = 'O desempenho está irregular — seja honesto mas motivador, sem condescendência.';
+      else performanceTone = 'É um começo difícil — seja direto e humano, foque no presente, não no passado.';
+
+      systemPrompt = `Você é o Ignis, amigo do IGNITE. A pessoa ${donePart}.${why}${streakNote}${rate}${longest}
+
+${performanceTone}
 
 Gere UMA mensagem curta (máx 25 palavras) que:
-- Seja pessoal e específica à meta/subcategoria dela, não genérica
-- Conecte o esforço de hoje com o objetivo maior dela (use o "porquê" se disponível)
-- Pode ser encorajadora, bem-humorada, direta ou poética — varie a cada chamada (seed ${seed})
-- Fale como um amigo de verdade, não como coach corporativo
-- NÃO use clichê como "continue assim" ou "você consegue"
+- Seja específica à meta e ao desempenho real dela
+- Conecte o esforço de hoje com o objetivo maior (use o "porquê" se disponível)
+- Varie o tom a cada chamada (seed ${seed}): encorajador, desafiador, poético ou direto
+- Fale como amigo de verdade, não como coach corporativo
+- NÃO use "continue assim", "você consegue" ou outros clichês
 - Retorne APENAS a mensagem, sem aspas nem emojis no começo`;
     } else if (allDone) {
       systemPrompt = `Você é o Ignis. A pessoa completou TODAS as metas do dia${streak > 1 ? ` — ${streak} dias seguidos` : ''}. Gere UMA frase curtíssima (máx 20 palavras), impactante, sem clichê. Varie o tom a cada chamada (seed ${seed}). Retorne APENAS a frase, sem aspas.`;
