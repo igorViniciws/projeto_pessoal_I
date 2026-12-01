@@ -2814,6 +2814,20 @@ function showCelebration(streak, allDone = false, goalId = null, date = null, go
   setTimeout(close, 20000);
 }
 
+// Celebração para metas de grupos (água, exercício, sono, comida)
+function celebrateGroupGoal(type, label, extra = '') {
+  const ctxMap = {
+    water:    { title: `💧 ${label}`, why: `Você atingiu sua meta de hidratação! ${extra}` },
+    exercise: { title: `💪 ${label}`, why: `Você completou seu treino! ${extra}` },
+    sleep:    { title: `😴 ${label}`, why: `Você dormiu bem hoje! ${extra}` },
+    food:     { title: `🥗 ${label}`, why: `Você atingiu sua meta calórica! ${extra}` },
+    default:  { title: label,         why: `Meta atingida! ${extra}` },
+  };
+  const ctx = ctxMap[type] || ctxMap.default;
+  fireExplosion();
+  showCelebration(0, true, null, today(), ctx);
+}
+
 // ---- Custom DatePicker ----
 const MONTHS_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let _calTarget = null; // { hiddenId, btnId, clearId, onChange }
@@ -4011,8 +4025,8 @@ function openCategoryDetail(name) {
           setGroupValue(name, 0);
           if (disp) { disp.childNodes[0].nodeValue = '✔ Concluído '; disp.style.color = '#4ade80'; }
           if (bar) { bar.style.width = '100%'; bar.style.background = '#4ade80'; }
-          fireExplosion();
           renderCheckDaily();
+          setTimeout(() => celebrateGroupGoal('exercise', cat.name, `${getGroupMeta(name).goal || 30} min concluídos!`), 300);
           return;
         }
         const m = Math.floor(remaining/60), s = remaining%60;
@@ -4054,7 +4068,13 @@ function openCategoryDetail(name) {
     document.getElementById('cdSleepFrom')?.addEventListener('blur', function() {
       const { h, m } = parseSleepTime(this.value);
       this.value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      const prevVal = getGroupValue(name);
       calcSleep(); rerender();
+      const goalH = getGroupMeta(name).goal || 8;
+      const newVal = getGroupValue(name);
+      if (prevVal === 0 && newVal > 0) {
+        setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
+      }
     });
     document.getElementById('cdSleepFrom')?.addEventListener('input', calcSleep);
     document.getElementById('cdGoalInput')?.addEventListener('change', () => {
@@ -4067,8 +4087,18 @@ function openCategoryDetail(name) {
     function getWaterItem() { return cat.items.find(i => i.type === 'water' || i.id === 'water'); }
     function addWater(ml) {
       const wi = getWaterItem();
-      if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); pushWaterLog(today(), ml); }
+      if (!wi) { rerender(); return; }
+      const goal = (getGroupMeta(name).goal || 2500);
+      const d2 = loadCheckData();
+      const prev = d2[wi.id] || 0;
+      const next = prev + ml;
+      d2[wi.id] = next;
+      saveCheckData(d2);
+      pushWaterLog(today(), ml);
       rerender(); renderCheckDaily();
+      if (prev < goal && next >= goal) {
+        setTimeout(() => celebrateGroupGoal('water', cat.name, `${next} ml ingeridos!`), 300);
+      }
     }
     // quantity chips
     overlay.querySelectorAll('.cw-qty-chip[data-qty]').forEach(chip => {
@@ -4107,12 +4137,16 @@ function openCategoryDetail(name) {
         const v = parseInt(inp.value) || 0;
         const d2 = loadCheckData();
         d2[`kcal_${mealId}`] = v;
-        // total kcal = soma de todas as refeições desta categoria
+        const prevTotal = getGroupValue(name);
         const total = cat.items.reduce((sum, it) => sum + (it.id === mealId ? v : (d2[`kcal_${it.id}`]||0)), 0);
+        const foodGoal = getGroupMeta(name).goal || 2000;
         setGroupValue(name, total);
         saveCheckData(d2);
         rerender();
         renderCheckDaily();
+        if (prevTotal < foodGoal && total >= foodGoal) {
+          setTimeout(() => celebrateGroupGoal('food', cat.name, `${total} kcal registradas!`), 300);
+        }
       });
     });
 
