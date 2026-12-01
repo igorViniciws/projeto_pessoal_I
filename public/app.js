@@ -3956,7 +3956,7 @@ function openCategoryDetail(name) {
             <input id="cdGoalInput" type="number" min="1" max="300" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:70px;font-size:13px;">
           </div>
           ${groupSparkline(name, goal*60)}
-          ${_buildBookListHtml(name)}
+          ${/leitura/i.test(name) || ['📚','📖','📕','📗','📘'].includes(cat.icon) ? _buildBookListHtml(name) : ''}
         </div>`;
     } else if (cat.type === 'sleep') {
       const goal = curMeta.goal || 8;
@@ -4132,8 +4132,9 @@ function openCategoryDetail(name) {
       setGroupValue(name, 0); rerender(); renderCheckDaily();
     });
 
-    // book list (exercise type)
-    if (cat.type === 'exercise') {
+    // book list (apenas categorias de leitura)
+    const isReading = cat.type === 'exercise' && (/leitura/i.test(name) || ['📚','📖','📕','📗','📘'].includes(cat.icon));
+    if (isReading) {
       function newBookId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
 
       // salvar metas ao sair dos campos
