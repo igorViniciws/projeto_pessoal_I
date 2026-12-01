@@ -331,20 +331,47 @@ function miniHeatmap28(checkIns) {
 }
 
 // Renderiza um bloco de células de heatmap com layout em semanas
-function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false) {
-  const DAY_LABELS = ['D','S','T','Q','Q','S','S'];
+function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false, startDate = null) {
   const pct = totalDays > 0 ? Math.round((doneCount / totalDays) * 100) : 0;
-  const headerLabels = DAY_LABELS.map(l =>
-    `<span class="dh-day-lbl">${l}</span>`).join('');
-  const cls = large ? 'dh-wrap dh-wrap-lg' : 'dh-wrap';
+  const DAY_LABELS = ['D','S','T','Q','Q','S','S'];
+  const dayLabels = DAY_LABELS.map((l,i) =>
+    `<span class="dh-row-lbl" style="grid-row:${i+1}">${i%2===1?l:''}</span>`).join('');
+
+  // Month labels above grid
+  let monthsHtml = '';
+  if (startDate) {
+    const MONTHS_SHORT = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const startD = new Date(startDate + 'T00:00:00');
+    const startDow = startD.getDay();
+    let cur = new Date(startD);
+    let cellIdx = startDow; // first real cell index (after spacers)
+    let lastMonth = -1;
+    for (let i = 0; i < totalDays; i++) {
+      const m = cur.getMonth();
+      if (m !== lastMonth) {
+        const col = Math.floor((cellIdx) / 7) + 1;
+        monthsHtml += `<span class="dh-month-lbl" style="grid-column:${col}">${MONTHS_SHORT[m]}</span>`;
+        lastMonth = m;
+      }
+      cur.setDate(cur.getDate() + 1);
+      cellIdx++;
+    }
+  }
+
+  const flame = pct >= 100 ? '🔥' : pct >= 70 ? '⚡' : pct >= 40 ? '📈' : '🌱';
   return `
-    <div class="${cls}">
+    <div class="dh-contrib-wrap">
       ${label ? `<div class="dh-sub-label">${label}</div>` : ''}
-      <div class="dh-header">${headerLabels}</div>
-      <div class="dh-grid">${cells}</div>
+      <div class="dh-contrib-inner">
+        <div class="dh-row-labels">${dayLabels}</div>
+        <div class="dh-contrib-right">
+          ${monthsHtml ? `<div class="dh-months-row">${monthsHtml}</div>` : ''}
+          <div class="dh-contrib-grid">${cells}</div>
+        </div>
+      </div>
       <div class="dh-footer">
         <span class="dh-progress-bar-wrap"><span class="dh-progress-bar-fill" style="width:${pct}%"></span></span>
-        <span class="dh-counter">${doneCount}/${totalDays} dias <span class="dh-pct">${pct}%</span></span>
+        <span class="dh-counter">${flame} ${doneCount}/${totalDays} dias <span class="dh-pct">${pct}%</span></span>
       </div>
     </div>`;
 }
@@ -367,7 +394,7 @@ function _buildCells(set, startD, totalDays, todayStr) {
     if (isFuture) cls += ' dh-future';
     else if (isDone) cls += ' dh-done';
     if (isToday) cls += ' dh-today';
-    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}">${d.getDate()}</div>`;
+    return `<div class="${cls}" title="${ds}${isDone?' ✓':''}"></div>`;
   }).join('');
   return { cells: spacers + cells, done };
 }
@@ -384,7 +411,7 @@ function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
   if (totalDays <= 0 || totalDays > 365) return miniHeatmap28(checkIns);
 
   const { cells, done } = _buildCells(set, startD, totalDays, todayStr);
-  return _buildDeadlineBlock(cells, done, totalDays, '', large);
+  return _buildDeadlineBlock(cells, done, totalDays, '', large, startStr);
 }
 
 // Heatmap unificado da categoria: um calendário do início mais cedo até o fim mais tarde
@@ -450,11 +477,11 @@ function categoryDeadlineHeatmap(subs) {
     if (isToday) cls += ' dh-today';
 
     const tip = activeSubs.map(si => `${si.sub.icon} ${si.sub.name}${si.set.has(ds)?' ✓':''}`).join(', ') || 'Sem atividade';
-    allCells += `<div class="${cls}" title="${tip}">${d.getDate()}</div>`;
+    allCells += `<div class="${cls}" title="${tip}"></div>`;
   }
 
   if (!workingDays) return miniHeatmap28([]);
-  return _buildDeadlineBlock(allCells, doneCount, workingDays, '', true);
+  return _buildDeadlineBlock(allCells, doneCount, workingDays, '', true, globalStart);
 }
 
 // ---- Streak bar com meta ----

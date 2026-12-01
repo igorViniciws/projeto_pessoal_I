@@ -585,15 +585,27 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 /* Detail chart blocks */
 .dc-block { padding: 14px 20px; border-bottom: 1px solid var(--border); }
 
-/* ---- Deadline Heatmap (quality) ---- */
+/* ---- Deadline Heatmap — Contribution Graph ---- */
 .dh-cat-blocks { display: flex; flex-direction: column; gap: 12px; }
-.dh-wrap { display: flex; flex-direction: column; gap: 6px; }
+.dh-contrib-wrap { display: flex; flex-direction: column; gap: 8px; }
 .dh-sub-label { font-size: 11px; font-weight: 700; color: var(--text2); letter-spacing: .3px; margin-bottom: 2px; }
-.dh-header { display: grid; grid-template-columns: repeat(7, 28px); gap: 3px; }
-.dh-day-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,.25); text-align: center; line-height: 1; }
-.dh-grid { display: grid; grid-template-columns: repeat(7, 28px); gap: 3px; }
+.dh-contrib-inner { display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.dh-contrib-inner::-webkit-scrollbar { height: 3px; }
+.dh-contrib-inner::-webkit-scrollbar-track { background: transparent; }
+.dh-contrib-inner::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 2px; }
+.dh-row-labels { display: grid; grid-template-rows: repeat(7, 13px); gap: 3px; flex-shrink: 0; padding-top: 20px; }
+.dh-row-lbl { font-size: 9px; color: rgba(255,255,255,.3); line-height: 13px; text-align: right; padding-right: 2px; }
+.dh-contrib-right { display: flex; flex-direction: column; gap: 4px; }
+.dh-months-row { display: grid; grid-auto-flow: column; grid-auto-columns: 16px; gap: 3px; height: 16px; position: relative; }
+.dh-month-lbl { font-size: 9px; color: rgba(255,255,255,.3); white-space: nowrap; line-height: 16px; }
+.dh-contrib-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 13px);
+  gap: 3px;
+}
 .dh-cell {
-  width: 28px; height: 28px; border-radius: 6px;
+  width: 13px; height: 13px; border-radius: 3px;
   background: rgba(255,255,255,.07);
   transition: transform .1s, background .15s;
   cursor: default;
@@ -601,20 +613,13 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   font-size: 9px; font-weight: 600; color: rgba(255,255,255,.35);
   line-height: 1;
 }
-.dh-cell:hover { transform: scale(1.1); }
-.dh-cell.dh-done { background: rgba(255,107,0,.75); color: rgba(255,255,255,.9); }
-.dh-cell.dh-today { outline: 2px solid #ff9500; outline-offset: 1px; color: #ff9500; }
-.dh-cell.dh-done.dh-today { background: #ff8c00; color: #fff; outline-color: #fff; }
-.dh-cell.dh-future { background: rgba(255,255,255,.03); border: 1px dashed rgba(255,255,255,.1); color: rgba(255,255,255,.18); }
+.dh-cell:hover { transform: scale(1.25); z-index: 1; position: relative; }
+.dh-cell.dh-done { background: #ff6b00; box-shadow: 0 0 6px rgba(255,107,0,.4); }
+.dh-cell.dh-today { outline: 2px solid #ff9500; outline-offset: 1px; }
+.dh-cell.dh-done.dh-today { background: #ff9500; outline-color: #fff; }
+.dh-cell.dh-future { background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.08); }
 .dh-cell.dh-spacer { background: transparent; pointer-events: none; }
-
-/* Versão maior para sub-detail */
-.dh-wrap-lg .dh-header { grid-template-columns: repeat(7, 28px); gap: 3px; }
-.dh-wrap-lg .dh-day-lbl { font-size: 9px; }
-.dh-wrap-lg .dh-grid { grid-template-columns: repeat(7, 28px); gap: 3px; }
-.dh-wrap-lg .dh-cell { width: 20px; height: 20px; border-radius: 4px; }
-.dh-cell.dh-sep-inline { background: transparent; border: 1px dashed rgba(255,107,0,.25); pointer-events: none; }
-.dh-cell.dh-inactive-range { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); color: rgba(255,255,255,.12); }
+.dh-cell.dh-inactive-range { background: rgba(255,255,255,.03); }
 .dh-footer { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .dh-progress-bar-wrap { flex: 1; height: 4px; background: rgba(255,255,255,.08); border-radius: 4px; overflow: hidden; }
 .dh-progress-bar-fill { height: 100%; background: linear-gradient(90deg,#ff6b00,#ff9500); border-radius: 4px; transition: width .4s ease; }
