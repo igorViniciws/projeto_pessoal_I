@@ -1051,8 +1051,6 @@ function renderHeatmap365(checkIns, notes, createdAt, deadline) {
   gridHtml += '</div>';
 
   wrap.innerHTML = monthHtml + gridHtml;
-  wrap.style.display = '';
-  if (lbl) lbl.style.display = '';
 }
 
 // ---- Badges ----
@@ -2806,6 +2804,7 @@ function showCelebration(streak, allDone = false, goalId = null, date = null, go
 const MONTHS_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let _calTarget = null; // { hiddenId, btnId, clearId, onChange }
 let _calDate = new Date();
+let _calLastTouch = 0;
 // Range mode state
 let _calRangeMode = false;
 let _calRangeStart = null; // 'YYYY-MM-DD'
@@ -2871,8 +2870,15 @@ function renderCalendar() {
   const calGrid = document.getElementById('calGrid');
   calGrid.innerHTML = html;
   calGrid.querySelectorAll('.cal-day[data-date]').forEach(b => {
-    b.addEventListener('touchend', e => { e.preventDefault(); selectCalDate(b.dataset.date); }, { passive: false });
-    b.addEventListener('click', () => selectCalDate(b.dataset.date));
+    b.addEventListener('touchend', e => {
+      e.preventDefault();
+      _calLastTouch = Date.now();
+      selectCalDate(b.dataset.date);
+    }, { passive: false });
+    b.addEventListener('click', () => {
+      if (Date.now() - _calLastTouch < 500) return;
+      selectCalDate(b.dataset.date);
+    });
   });
 
   // Resumo
