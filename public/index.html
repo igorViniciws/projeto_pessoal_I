@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=127">
+  <link rel="stylesheet" href="style.css?v=130">
 </head>
 <body>
 
@@ -438,11 +438,6 @@
           <div id="addSubFreqMonthly" style="display:none;margin-bottom:8px">
             <label class="freq-day-label">Dia do mês: <input type="number" id="addSubFreqMonthDay" class="freq-day-input" min="1" max="31" value="1"></label>
           </div>
-          <div class="sub-edit-picker-label">📅 PERÍODO DE ATIVAÇÃO</div>
-          <button type="button" class="psd-range-btn" id="addSubRangeBtn">📅 Selecionar período</button>
-          <input type="hidden" id="addSubStart">
-          <input type="hidden" id="addSubEnd">
-          <p class="sub-date-hint">Deixe em branco para sempre ativo</p>
           <div class="sub-edit-actions">
             <button class="btn-sm-cancel" id="btnCancelSub2">Cancelar</button>
             <button class="btn-sm-save" id="btnSaveSub">💾 Salvar</button>
@@ -794,7 +789,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=129"></script>
+<script src="app.js?v=130"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

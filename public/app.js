@@ -2047,10 +2047,6 @@ function resetAddSubForm() {
   document.getElementById('addSubModal').style.display = 'none';
   document.getElementById('subName').value = '';
   document.getElementById('subDuration').value = '';
-  document.getElementById('addSubStart').value = '';
-  document.getElementById('addSubEnd').value = '';
-  document.getElementById('addSubRangeBtn').textContent = '📅 Selecionar período';
-  document.getElementById('addSubRangeBtn').classList.remove('datepicker-btn-active');
   document.getElementById('addSubFreqWeekly').style.display = 'none';
   document.getElementById('addSubFreqMonthly').style.display = 'none';
   document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach((b,i) => b.classList.toggle('active', i===0));
@@ -2098,29 +2094,6 @@ document.querySelectorAll('.add-sub-weekdays .weekday-btn').forEach(btn => {
   btn.addEventListener('click', () => btn.classList.toggle('active'));
 });
 
-// Range picker button in add form
-document.getElementById('addSubRangeBtn').addEventListener('click', () => {
-  openRangeCalendar(
-    document.getElementById('addSubStart').value || null,
-    document.getElementById('addSubEnd').value || null,
-    document.getElementById('addSubRangeBtn'),
-    (start, end) => {
-      document.getElementById('addSubStart').value = start || '';
-      document.getElementById('addSubEnd').value = end || '';
-      const btn = document.getElementById('addSubRangeBtn');
-      if (start && end) {
-        btn.textContent = `📅 ${start.split('-').reverse().join('/')} → ${end.split('-').reverse().join('/')}`;
-        btn.classList.add('datepicker-btn-active');
-      } else if (start) {
-        btn.textContent = `📅 Início: ${start.split('-').reverse().join('/')}`;
-        btn.classList.add('datepicker-btn-active');
-      } else {
-        btn.textContent = '📅 Selecionar período';
-        btn.classList.remove('datepicker-btn-active');
-      }
-    }
-  );
-});
 
 document.getElementById('btnCancelSub').addEventListener('click', resetAddSubForm);
 document.getElementById('btnCancelSub2').addEventListener('click', resetAddSubForm);
@@ -2131,11 +2104,9 @@ document.getElementById('btnSaveSub').addEventListener('click', async () => {
   if (!name || !currentDetailGoal) return;
   const duration = document.getElementById('subDuration').value;
   const frequency = getAddSubFrequency();
-  const startDate = document.getElementById('addSubStart').value || null;
-  const deadline = document.getElementById('addSubEnd').value || null;
   const r = await fetch(`/api/goals/${currentDetailGoal.id}/subcategories`, {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ name, icon, duration: duration || null, frequency, startDate, deadline })
+    body: JSON.stringify({ name, icon, duration: duration || null, frequency, startDate: null, deadline: null })
   });
   const sub = await r.json();
   if (r.ok) {
