@@ -249,6 +249,31 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .cat-w-btn:hover { background: rgba(255,255,255,.14); color: #fff; }
 .cat-w-add { background: rgba(249,115,22,.15); border-color: rgba(249,115,22,.3); color: #f97316; }
 .cat-w-add:hover { background: rgba(249,115,22,.25); }
+
+/* ---- Water widget redesign ---- */
+.cw-amount-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.cw-amount { font-size: 36px; font-weight: 900; color: #38bdf8; font-variant-numeric: tabular-nums; line-height: 1; }
+.cw-amount-sep { font-size: 14px; color: rgba(255,255,255,.35); flex: 1; }
+.cw-meta-btn { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; color: rgba(255,255,255,.5); font-size: 11px; font-weight: 600; padding: 4px 10px; cursor: pointer; white-space: nowrap; transition: all .15s; touch-action: manipulation; }
+.cw-meta-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+.cw-meta-panel { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; }
+.cw-meta-panel input { flex: 1; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 14px; min-width: 0; }
+.cw-meta-save { background: rgba(56,189,248,.2); border: 1px solid rgba(56,189,248,.35); color: #38bdf8; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.cw-qty-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.3); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 8px; }
+.cw-qty-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.cw-qty-chip { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; color: rgba(255,255,255,.55); font-size: 12px; font-weight: 700; padding: 5px 12px; cursor: pointer; transition: all .15s; touch-action: manipulation; }
+.cw-qty-chip:hover { background: rgba(255,255,255,.12); color: #fff; }
+.cw-qty-chip.cw-qty-active { background: rgba(56,189,248,.2); border-color: rgba(56,189,248,.5); color: #38bdf8; }
+.cw-register-btn { width: 100%; padding: 14px; border-radius: 14px; background: linear-gradient(135deg,#0ea5e9,#38bdf8); border: none; color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; transition: opacity .15s, transform .1s; touch-action: manipulation; letter-spacing: .3px; margin-bottom: 10px; }
+.cw-register-btn:hover { opacity: .9; }
+.cw-register-btn:active { transform: scale(.97); }
+.cw-hist-toggle { width: 100%; padding: 9px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.45); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; touch-action: manipulation; margin-bottom: 6px; }
+.cw-hist-toggle:hover { background: rgba(255,255,255,.09); color: rgba(255,255,255,.7); }
+.cw-history { background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 8px 12px; max-height: 180px; overflow-y: auto; margin-bottom: 8px; }
+.cw-hist-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.cw-hist-row:last-child { border-bottom: none; }
+.cw-hist-time { font-size: 12px; color: rgba(255,255,255,.4); font-variant-numeric: tabular-nums; }
+.cw-hist-ml { font-size: 13px; font-weight: 700; color: #38bdf8; }
 .check-water-btns { display: flex; gap: 6px; align-items: center; }
 .water-btn { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: rgba(255,255,255,.7); font-size: 12px; font-weight: 700; padding: 5px 10px; cursor: pointer; transition: background .15s; }
 .water-btn:hover { background: rgba(255,255,255,.14); }

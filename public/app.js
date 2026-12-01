@@ -1539,6 +1539,20 @@ function renderSubs(goal) {
   }));
 }
 
+// ---- Water log helpers ----
+function loadWaterLog(dateStr) {
+  try { return JSON.parse(localStorage.getItem('waterLog_' + dateStr) || '[]'); } catch { return []; }
+}
+function saveWaterLog(dateStr, log) {
+  try { localStorage.setItem('waterLog_' + dateStr, JSON.stringify(log)); } catch {}
+}
+function pushWaterLog(dateStr, ml) {
+  const log = loadWaterLog(dateStr);
+  const now = new Date();
+  log.push({ time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`, ml });
+  saveWaterLog(dateStr, log);
+}
+
 // ---- Sub detail modal ----
 let _sdGoal = null, _sdSub = null;
 let _sdChart = null;
@@ -3884,21 +3898,39 @@ function openCategoryDetail(name) {
       const waterItem = cat.items.find(i => i.type === 'water' || i.id === 'water');
       const cur = waterItem ? (curData[waterItem.id]||0) : 0;
       const pctW = Math.min(100, Math.round((cur/goal)*100));
+      const todayStr2 = today();
+      const wlog = loadWaterLog(todayStr2);
+      const QTY_OPTIONS = [150, 200, 250, 300, 500, 750, 1000];
+      const _wq = parseInt(localStorage.getItem('waterQty') || '250');
+      const qtyChips = QTY_OPTIONS.map(q =>
+        `<button class="cw-qty-chip${q===_wq?' cw-qty-active':''}" data-qty="${q}">${q}</button>`
+      ).join('');
+      const historyRows = wlog.length
+        ? wlog.slice().reverse().map(e =>
+            `<div class="cw-hist-row"><span class="cw-hist-time">${e.time}</span><span class="cw-hist-ml">+${e.ml} ml</span></div>`
+          ).join('')
+        : `<div style="text-align:center;color:rgba(255,255,255,.25);font-size:12px;padding:8px 0">Nenhum registro hoje</div>`;
       widgetHtml = `
         <div class="cat-detail-widget">
-          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">💪 ${cur} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal} ml</span></div>
-          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
+          <div class="cw-amount-row">
+            <span class="cw-amount">${cur}</span>
+            <span class="cw-amount-sep">/ ${goal} ml</span>
+            <button class="cw-meta-btn" id="cdWaterMetaBtn">🎯 Meta</button>
+          </div>
+          <div id="cdMetaPanel" class="cw-meta-panel" style="display:none">
+            <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" placeholder="Meta em ml">
+            <button class="cw-meta-save" id="cdMetaSave">Salvar</button>
+          </div>
+          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:12px 0 16px;">
             <div style="height:100%;width:${pctW}%;background:${cat.color};border-radius:99px;transition:width .3s;"></div>
           </div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <button class="cat-w-btn" id="cdWaterMinus">−250 ml</button>
-            <button class="cat-w-btn cat-w-add" id="cdWaterAdd">+250 ml</button>
-            <button class="cat-w-btn cat-w-add" id="cdWaterCustom">+ outro</button>
+          <div class="cw-qty-label">Quantidade</div>
+          <div class="cw-qty-chips">${qtyChips}
+            <button class="cw-qty-chip" id="cdWaterCustomChip">+ outro</button>
           </div>
-          <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (ml):</span>
-            <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:80px;font-size:13px;">
-          </div>
+          <button class="cw-register-btn" id="cdWaterRegister">+ Registrar <span id="cdWaterRegisterQty">${_wq} ml</span></button>
+          <button class="cw-hist-toggle" id="cdWaterHistToggle">📋 Histórico de hoje</button>
+          <div class="cw-history" id="cdWaterHistory" style="display:none">${historyRows}</div>
           ${groupSparkline(name, goal)}
         </div>`;
     }
@@ -4031,25 +4063,41 @@ function openCategoryDetail(name) {
     });
     calcSleep();
 
-    // water
-    document.getElementById('cdWaterMinus')?.addEventListener('click', () => {
-      const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
-      if (wi) { const d2=loadCheckData(); d2[wi.id]=Math.max(0,(d2[wi.id]||0)-250); saveCheckData(d2); }
-      rerender();
-    });
-    document.getElementById('cdWaterAdd')?.addEventListener('click', () => {
-      const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
-      if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+250; saveCheckData(d2); }
-      rerender();
-    });
-    document.getElementById('cdWaterCustom')?.addEventListener('click', () => {
-      showMlPicker(ml => {
-        if (ml > 0) {
-          const wi = cat.items.find(i => i.type === 'water' || i.id === 'water');
-          if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); }
-          rerender();
-        }
+    // water — novo design
+    function getWaterItem() { return cat.items.find(i => i.type === 'water' || i.id === 'water'); }
+    function addWater(ml) {
+      const wi = getWaterItem();
+      if (wi) { const d2=loadCheckData(); d2[wi.id]=(d2[wi.id]||0)+ml; saveCheckData(d2); pushWaterLog(today(), ml); }
+      rerender(); renderCheckDaily();
+    }
+    // quantity chips
+    overlay.querySelectorAll('.cw-qty-chip[data-qty]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = parseInt(chip.dataset.qty);
+        localStorage.setItem('waterQty', q);
+        rerender();
       });
+    });
+    document.getElementById('cdWaterCustomChip')?.addEventListener('click', () => {
+      showMlPicker(ml => { if (ml > 0) { localStorage.setItem('waterQty', ml); rerender(); } });
+    });
+    document.getElementById('cdWaterRegister')?.addEventListener('click', () => {
+      const q = parseInt(localStorage.getItem('waterQty') || '250');
+      addWater(q);
+    });
+    // meta panel toggle
+    document.getElementById('cdWaterMetaBtn')?.addEventListener('click', () => {
+      const p = document.getElementById('cdMetaPanel');
+      if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+    });
+    document.getElementById('cdMetaSave')?.addEventListener('click', () => {
+      const v = parseInt(document.getElementById('cdGoalInput')?.value);
+      if (v > 0) { setGroupMeta(name, { goal: v }); rerender(); }
+    });
+    // history toggle
+    document.getElementById('cdWaterHistToggle')?.addEventListener('click', () => {
+      const h = document.getElementById('cdWaterHistory');
+      if (h) h.style.display = h.style.display === 'none' ? 'block' : 'none';
     });
 
     // meal kcal inputs (food type)
