@@ -2075,7 +2075,9 @@ function getAddSubFrequency() {
 }
 
 document.getElementById('btnAddSub').addEventListener('click', () => {
-  document.getElementById('addSubModal').style.display = 'flex';
+  const m = document.getElementById('addSubModal');
+  document.body.appendChild(m); // move to body so position:fixed works on iOS inside scrollable modal
+  m.style.display = 'flex';
   document.getElementById('subName').focus();
 });
 
