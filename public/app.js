@@ -1831,6 +1831,7 @@ function closeEmojiPicker() {
 let editingIcon = null;
 
 function buildIconPicker(containerEl, currentIcon, allIcons, onSelect) {
+  if (!containerEl) return;
   containerEl.innerHTML = allIcons.map(ic =>
     `<button class="icon-opt ${ic === currentIcon ? 'selected' : ''}" data-icon="${ic}">${ic}</button>`
   ).join('');
