@@ -1540,18 +1540,12 @@ function renderSubs(goal) {
 }
 
 // ---- Book list helpers ----
-function loadBookList(group) {
-  try { return JSON.parse(localStorage.getItem('bookList_' + group) || '[]'); } catch { return []; }
-}
-function saveBookList(group, list) {
-  try { localStorage.setItem('bookList_' + group, JSON.stringify(list)); } catch {}
-}
-function loadBookDone(group) {
-  try { return JSON.parse(localStorage.getItem('bookDone_' + group) || '[]'); } catch { return []; }
-}
-function saveBookDone(group, list) {
-  try { localStorage.setItem('bookDone_' + group, JSON.stringify(list)); } catch {}
-}
+function loadBookWishlist(g) { try { return JSON.parse(localStorage.getItem('bookWish_'+g)||'[]'); } catch { return []; } }
+function saveBookWishlist(g, l) { try { localStorage.setItem('bookWish_'+g, JSON.stringify(l)); } catch {} }
+function loadBookRead(g) { try { return JSON.parse(localStorage.getItem('bookRead_'+g)||'[]'); } catch { return []; } }
+function saveBookRead(g, l) { try { localStorage.setItem('bookRead_'+g, JSON.stringify(l)); } catch {} }
+function loadBookGoals(g) { try { return JSON.parse(localStorage.getItem('bookGoals_'+g)||'{}'); } catch { return {}; } }
+function saveBookGoals(g, o) { try { localStorage.setItem('bookGoals_'+g, JSON.stringify(o)); } catch {} }
 
 // ---- Water log helpers ----
 function loadWaterLog(dateStr) {
@@ -3826,35 +3820,84 @@ function _cleanupDetailTimer(name) {
 }
 
 function _buildBookListHtml(group) {
-  const toRead = loadBookList(group);
-  const done   = loadBookDone(group);
-  const toReadRows = toRead.length
-    ? toRead.map(b =>
-        `<div class="bl-item" data-bid="${b.id}">
-           <button class="bl-check" data-bid="${b.id}" title="Marcar como lido">✓</button>
-           <span class="bl-title">${b.title}</span>
-           <button class="bl-remove" data-bid="${b.id}" title="Remover">✕</button>
-         </div>`
-      ).join('')
-    : `<div class="bl-empty">Nenhum livro na lista</div>`;
-  const doneRows = done.length
-    ? done.slice().reverse().map(b =>
-        `<div class="bl-done-row"><span class="bl-done-title">${b.title}</span><span class="bl-done-date">${b.date}</span></div>`
-      ).join('')
-    : `<div class="bl-empty">Nenhum livro lido ainda</div>`;
+  const wish  = loadBookWishlist(group);
+  const read  = loadBookRead(group);
+  const goals = loadBookGoals(group);
+
+  // Contagem de lidos por período
+  const now = new Date();
+  const todayStr = today();
+  const weekStart = (() => { const d = new Date(now); d.setDate(d.getDate() - d.getDay()); return d.toISOString().split('T')[0]; })();
+  const monthStart = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+  const yearStart  = `${now.getFullYear()}-01-01`;
+  const readThisWeek  = read.filter(b => b.date >= weekStart).length;
+  const readThisMonth = read.filter(b => b.date >= monthStart).length;
+  const readThisYear  = read.filter(b => b.date >= yearStart).length;
+
+  const goalBar = (done, goal, label) => {
+    const pct = goal ? Math.min(100, Math.round((done/goal)*100)) : 0;
+    const met = goal && done >= goal;
+    return `<div class="bl-goal-item">
+      <div class="bl-goal-top">
+        <span class="bl-goal-label">${label}</span>
+        <span class="bl-goal-val${met?' bl-goal-met':''}">${done}${goal?'/'+goal:''}</span>
+      </div>
+      ${goal ? `<div class="bl-goal-bar"><div class="bl-goal-fill" style="width:${pct}%"></div></div>` : ''}
+    </div>`;
+  };
+
+  const wishRows = wish.length
+    ? wish.map(b => `
+        <div class="bl-item">
+          <button class="bl-check" data-bid="${b.id}" title="Marcar como lido">✓</button>
+          <span class="bl-title">${b.title}</span>
+          <button class="bl-remove bl-wish-rm" data-bid="${b.id}" title="Remover">✕</button>
+        </div>`).join('')
+    : `<div class="bl-empty">Sua lista de desejos está vazia</div>`;
+
+  const readRows = read.length
+    ? read.slice().reverse().map(b => `
+        <div class="bl-done-row">
+          <span class="bl-done-title">${b.title}${b.fromWish?' <span class="bl-from-wish">★</span>':''}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="bl-done-date">${b.date}</span>
+            <button class="bl-read-rm" data-rid="${b.id}" title="Remover">✕</button>
+          </div>
+        </div>`).join('')
+    : `<div class="bl-empty">Nenhum livro registrado ainda</div>`;
+
   return `
     <div class="bl-wrap">
-      <div class="bl-header">
-        <span class="bl-section-title">📚 Lista de Leitura</span>
-        <span class="bl-counts">${toRead.length} para ler · ${done.length} lido${done.length!==1?'s':''}</span>
+      <div class="bl-section-hd">📚 Leitura</div>
+
+      <div class="bl-goals-grid">
+        <div class="bl-goal-col">
+          ${goalBar(readThisWeek, goals.week||0, 'Semana')}
+          <input class="bl-goal-inp" id="blGoalWeek" type="number" min="0" max="52" placeholder="meta" value="${goals.week||''}">
+        </div>
+        <div class="bl-goal-col">
+          ${goalBar(readThisMonth, goals.month||0, 'Mês')}
+          <input class="bl-goal-inp" id="blGoalMonth" type="number" min="0" max="100" placeholder="meta" value="${goals.month||''}">
+        </div>
+        <div class="bl-goal-col">
+          ${goalBar(readThisYear, goals.year||0, 'Ano')}
+          <input class="bl-goal-inp" id="blGoalYear" type="number" min="0" max="500" placeholder="meta" value="${goals.year||''}">
+        </div>
       </div>
+
+      <div class="bl-sub-hd">🌟 Lista de Desejos <span class="bl-counts">${wish.length}</span></div>
       <div class="bl-add-row">
-        <input class="bl-input" id="blInput" placeholder="Título do livro..." type="text">
-        <button class="bl-add-btn" id="blAddBtn">+</button>
+        <input class="bl-input" id="blWishInput" placeholder="Adicionar livro..." type="text">
+        <button class="bl-add-btn" id="blWishAdd">+</button>
       </div>
-      <div class="bl-list" id="blList">${toReadRows}</div>
-      <button class="bl-hist-toggle" id="blHistToggle">📖 Já li (${done.length})</button>
-      <div class="bl-history" id="blHistory" style="display:none">${doneRows}</div>
+      <div class="bl-list">${wishRows}</div>
+
+      <div class="bl-sub-hd" style="margin-top:14px">📖 Já Li <span class="bl-counts">${read.length}</span></div>
+      <div class="bl-add-row">
+        <input class="bl-input" id="blReadInput" placeholder="Adicionar livro que já leu..." type="text">
+        <button class="bl-add-btn bl-add-read" id="blReadAdd">+</button>
+      </div>
+      <div class="bl-read-list">${readRows}</div>
     </div>`;
 }
 
@@ -4091,43 +4134,75 @@ function openCategoryDetail(name) {
 
     // book list (exercise type)
     if (cat.type === 'exercise') {
-      document.getElementById('blAddBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('blInput');
+      function newBookId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+
+      // salvar metas ao sair dos campos
+      ['blGoalWeek','blGoalMonth','blGoalYear'].forEach(id => {
+        document.getElementById(id)?.addEventListener('blur', () => {
+          const goals = loadBookGoals(name);
+          const w = parseInt(document.getElementById('blGoalWeek')?.value)||0;
+          const m = parseInt(document.getElementById('blGoalMonth')?.value)||0;
+          const y = parseInt(document.getElementById('blGoalYear')?.value)||0;
+          saveBookGoals(name, { week: w||undefined, month: m||undefined, year: y||undefined });
+          rerender();
+        });
+      });
+
+      // adicionar à lista de desejos
+      function addToWishlist() {
+        const inp = document.getElementById('blWishInput');
         const title = inp?.value.trim();
         if (!title) return;
-        const list = loadBookList(name);
-        list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), title });
-        saveBookList(name, list);
+        const list = loadBookWishlist(name);
+        list.push({ id: newBookId(), title });
+        saveBookWishlist(name, list);
         rerender();
-      });
-      document.getElementById('blInput')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') document.getElementById('blAddBtn')?.click();
-      });
+      }
+      document.getElementById('blWishAdd')?.addEventListener('click', addToWishlist);
+      document.getElementById('blWishInput')?.addEventListener('keydown', e => { if (e.key==='Enter') addToWishlist(); });
+
+      // check da lista de desejos → move para já li
       overlay.querySelectorAll('.bl-check[data-bid]').forEach(btn => {
         btn.addEventListener('click', () => {
           const bid = btn.dataset.bid;
-          let list = loadBookList(name);
-          const book = list.find(b => b.id === bid);
+          let wish = loadBookWishlist(name);
+          const book = wish.find(b => b.id === bid);
           if (!book) return;
-          list = list.filter(b => b.id !== bid);
-          saveBookList(name, list);
-          const doneList = loadBookDone(name);
-          doneList.push({ title: book.title, date: today() });
-          saveBookDone(name, doneList);
+          saveBookWishlist(name, wish.filter(b => b.id !== bid));
+          const read = loadBookRead(name);
+          read.push({ id: newBookId(), title: book.title, date: today(), fromWish: true });
+          saveBookRead(name, read);
           rerender();
         });
       });
-      overlay.querySelectorAll('.bl-remove[data-bid]').forEach(btn => {
+
+      // remover da lista de desejos
+      overlay.querySelectorAll('.bl-wish-rm').forEach(btn => {
         btn.addEventListener('click', () => {
-          const bid = btn.dataset.bid;
-          const list = loadBookList(name).filter(b => b.id !== bid);
-          saveBookList(name, list);
+          saveBookWishlist(name, loadBookWishlist(name).filter(b => b.id !== btn.dataset.bid));
           rerender();
         });
       });
-      document.getElementById('blHistToggle')?.addEventListener('click', () => {
-        const h = document.getElementById('blHistory');
-        if (h) h.style.display = h.style.display === 'none' ? 'block' : 'none';
+
+      // adicionar manualmente ao já li
+      function addToRead() {
+        const inp = document.getElementById('blReadInput');
+        const title = inp?.value.trim();
+        if (!title) return;
+        const read = loadBookRead(name);
+        read.push({ id: newBookId(), title, date: today(), fromWish: false });
+        saveBookRead(name, read);
+        rerender();
+      }
+      document.getElementById('blReadAdd')?.addEventListener('click', addToRead);
+      document.getElementById('blReadInput')?.addEventListener('keydown', e => { if (e.key==='Enter') addToRead(); });
+
+      // remover do já li
+      overlay.querySelectorAll('.bl-read-rm').forEach(btn => {
+        btn.addEventListener('click', () => {
+          saveBookRead(name, loadBookRead(name).filter(b => b.id !== btn.dataset.rid));
+          rerender();
+        });
       });
     }
 
