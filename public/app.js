@@ -3226,6 +3226,55 @@ function showMlPicker(onConfirm) {
   input.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('mlConfirm').click(); });
 }
 
+// ---- Auto-formatação de campo de hora (HH:MM) ----
+// Uso: attachTimeInput(inputEl, onCommit)
+// Se digitar "130" → "01:30"; "1430" → "14:30"; "930" → "09:30"
+function parseTimeStr(val) {
+  const digits = (val||'').replace(/\D/g,'');
+  if (!digits) return { h: 0, m: 0 };
+  let h, m;
+  if (digits.length <= 2) {
+    h = parseInt(digits); m = 0;
+  } else if (digits.length === 3) {
+    h = parseInt(digits[0]); m = parseInt(digits.slice(1));
+  } else {
+    h = parseInt(digits.slice(0, digits.length - 2));
+    m = parseInt(digits.slice(-2));
+  }
+  h = isNaN(h) ? 0 : Math.min(23, h);
+  m = isNaN(m) ? 0 : Math.min(59, m);
+  return { h, m };
+}
+function formatTimeStr(h, m) {
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+function attachTimeInput(el, onCommit) {
+  if (!el) return;
+  // Ao digitar: insere : automaticamente após HH e remove caracteres inválidos
+  el.addEventListener('input', function() {
+    let v = this.value.replace(/[^\d:]/g,'');
+    // se tiver dois dígitos sem : e o próximo char não é :, insere :
+    const digits = v.replace(/:/g,'');
+    if (digits.length >= 3 && !v.includes(':')) {
+      const hPart = digits.length === 3 ? digits[0] : digits.slice(0, digits.length - 2);
+      const mPart = digits.slice(-2);
+      v = hPart + ':' + mPart;
+    }
+    if (v !== this.value) { this.value = v; }
+    if (onCommit) onCommit(this.value, false);
+  });
+  // Ao sair: formata corretamente
+  el.addEventListener('blur', function() {
+    const { h, m } = parseTimeStr(this.value);
+    this.value = formatTimeStr(h, m);
+    if (onCommit) onCommit(this.value, true);
+  });
+  // Enter também confirma
+  el.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { this.blur(); }
+  });
+}
+
 function showToast(msg, type='success') {
   const e = document.querySelector('.toast');
   if (e) e.remove();
@@ -4208,41 +4257,33 @@ function openCategoryDetail(name) {
     }
 
     // sleep — inputs de texto HH:MM
-    function parseSleepTime(val) {
-      const clean = (val||'').replace(/[^\d:]/g,'');
-      const parts = clean.includes(':') ? clean.split(':') : [clean.slice(0,2), clean.slice(2,4)];
-      const h = parseInt(parts[0]) || 0, m = parseInt(parts[1]) || 0;
-      return { h: Math.min(23,h), m: Math.min(59,m) };
-    }
     function calcSleep() {
       const fromEl = document.getElementById('cdSleepFrom');
       const wakeEl = document.getElementById('cdSleepWake');
       const goalEl = document.getElementById('cdGoalInput');
       if (!fromEl) return;
-      const { h, m } = parseSleepTime(fromEl.value);
+      const { h, m } = parseTimeStr(fromEl.value);
       const goalH = parseFloat(goalEl?.value) || (getGroupMeta(name).goal || 8);
       const sleepMins = h * 60 + m;
       const wakeMins  = (sleepMins + Math.round(goalH * 60)) % (24 * 60);
       const wH = Math.floor(wakeMins / 60), wM = wakeMins % 60;
-      if (wakeEl) wakeEl.textContent = `${String(wH).padStart(2,'0')}:${String(wM).padStart(2,'0')}`;
-      const fromStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-      localStorage.setItem(`__sleepFrom_${today()}`, fromStr);
+      if (wakeEl) wakeEl.textContent = formatTimeStr(wH, wM);
+      localStorage.setItem(`__sleepFrom_${today()}`, formatTimeStr(h, m));
       setGroupValue(name, Math.round(goalH * 60));
       renderCheckDaily();
     }
-    // formata ao sair do campo
-    document.getElementById('cdSleepFrom')?.addEventListener('blur', function() {
-      const { h, m } = parseSleepTime(this.value);
-      this.value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-      const prevVal = getGroupValue(name);
-      calcSleep(); rerender();
-      const goalH = getGroupMeta(name).goal || 8;
-      const newVal = getGroupValue(name);
-      if (prevVal === 0 && newVal > 0) {
-        setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
+    attachTimeInput(document.getElementById('cdSleepFrom'), (val, isBlur) => {
+      calcSleep();
+      if (isBlur) {
+        const prevVal = getGroupValue(name);
+        rerender();
+        const goalH = getGroupMeta(name).goal || 8;
+        const newVal = getGroupValue(name);
+        if (prevVal === 0 && newVal > 0) {
+          setTimeout(() => celebrateGroupGoal('sleep', cat.name, `${goalH}h de descanso registradas!`), 400);
+        }
       }
     });
-    document.getElementById('cdSleepFrom')?.addEventListener('input', calcSleep);
     document.getElementById('cdGoalInput')?.addEventListener('change', () => {
       const v = parseFloat(document.getElementById('cdGoalInput')?.value);
       if (v > 0) { setGroupMeta(name, { goal: v }); calcSleep(); rerender(); }
