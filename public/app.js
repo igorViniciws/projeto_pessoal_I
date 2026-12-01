@@ -3739,6 +3739,14 @@ function openCategoryPicker() {
   sheet.querySelector('#cpClose').addEventListener('click', () => overlay.remove());
 }
 
+// Verifica se um item de categoria está concluído hoje
+function isItemDone(cat, it, data) {
+  if (it.type === 'water') return (data[it.id]||0) >= (it.goal||2500);
+  if (cat.type === 'food')  return (data['kcal_'+it.id]||0) > 0;
+  if (cat.type === 'sleep') return getGroupValue(cat.name) > 0;
+  return !!data[it.id];
+}
+
 function renderCheckDaily() {
   const todayFmt = new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' });
   document.getElementById('checkDate').textContent = todayFmt.charAt(0).toUpperCase() + todayFmt.slice(1);
@@ -3752,8 +3760,7 @@ function renderCheckDaily() {
     if (!cat) return;
     cat.items.forEach(it => {
       totalItems++;
-      if (it.type === 'water') { if ((data[it.id]||0) >= (it.goal||2500)) doneItems++; }
-      else { if (data[it.id]) doneItems++; }
+      if (isItemDone(cat, it, data)) doneItems++;
     });
   });
   document.getElementById('checkScore').textContent = `${doneItems}/${totalItems}`;
@@ -3792,14 +3799,16 @@ function renderCheckDaily() {
 
     // compute progress
     let catDone = 0, catTotal = cat.items.length;
-    cat.items.forEach(it => {
-      if (it.type === 'water') { if ((data[it.id]||0) >= (it.goal||2500)) catDone++; }
-      else { if (data[it.id]) catDone++; }
-    });
+    cat.items.forEach(it => { if (isItemDone(cat, it, data)) catDone++; });
     const catPct = catTotal > 0 ? Math.round((catDone/catTotal)*100) : 0;
     const meta = getGroupMeta(name);
 
     const allDone = catTotal > 0 && catDone === catTotal;
+    // auto-marca como completo quando todos os itens estão feitos
+    if (allDone && !data[`__cat_${name}`]) {
+      data[`__cat_${name}`] = 1;
+      saveCheckData(data);
+    }
     const catChecked = !!data[`__cat_${name}`];
     const isComplete = allDone || catChecked;
 
