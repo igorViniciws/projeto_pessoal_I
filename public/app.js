@@ -2124,24 +2124,53 @@ document.getElementById('btnAddSub').addEventListener('click', () => {
   document.body.appendChild(m); // move to body so position:fixed works on iOS inside scrollable modal
   m.style.display = 'flex';
   document.getElementById('subName').focus();
+  _attachWeekdayBtns(m);
+  _attachAddSubFreqBtns(m);
 });
+
+function _attachWeekdayBtns(root) {
+  root.querySelectorAll('.weekday-btn').forEach(btn => {
+    // remove listener antigo para não duplicar
+    const clone = btn.cloneNode(true);
+    btn.parentNode.replaceChild(clone, btn);
+  });
+  root.querySelectorAll('.weekday-btn').forEach(btn => {
+    let _touched = false;
+    btn.addEventListener('touchstart', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      _touched = true;
+      btn.classList.toggle('active');
+    }, { passive: false });
+    btn.addEventListener('click', () => {
+      if (_touched) { _touched = false; return; }
+      btn.classList.toggle('active');
+    });
+  });
+}
 
 document.getElementById('addSubModal').addEventListener('click', e => {
   if (e.target === document.getElementById('addSubModal')) resetAddSubForm();
 });
 
-// Frequency buttons in add form
-document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('addSubFreqWeekly').style.display = btn.dataset.freq === 'weekly' ? 'block' : 'none';
-    document.getElementById('addSubFreqMonthly').style.display = btn.dataset.freq === 'monthly' ? 'block' : 'none';
+// Frequency buttons in add form — delegated via touchstart so funciona no iOS após mover para body
+function _attachAddSubFreqBtns(root) {
+  root.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(btn => {
+    const clone = btn.cloneNode(true);
+    btn.parentNode.replaceChild(clone, btn);
   });
-});
-document.querySelectorAll('.add-sub-weekdays .weekday-btn').forEach(btn => {
-  btn.addEventListener('click', () => btn.classList.toggle('active'));
-});
+  root.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(btn => {
+    let _touched = false;
+    const handler = () => {
+      root.querySelectorAll('#addSubFreqRow .sub-edit-freq-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      root.querySelector('#addSubFreqWeekly').style.display = btn.dataset.freq === 'weekly' ? 'block' : 'none';
+      root.querySelector('#addSubFreqMonthly').style.display = btn.dataset.freq === 'monthly' ? 'block' : 'none';
+    };
+    btn.addEventListener('touchstart', e => { e.preventDefault(); _touched = true; handler(); }, { passive: false });
+    btn.addEventListener('click', () => { if (_touched) { _touched = false; return; } handler(); });
+  });
+}
 
 
 document.getElementById('btnCancelSub').addEventListener('click', resetAddSubForm);
