@@ -2402,7 +2402,7 @@ document.getElementById('subIconBtn').addEventListener('click', function(e) {
 });
 
 // ---- Range picker para período de subcategoria (criação) ----
-document.getElementById('pendingSubRangeBtn').addEventListener('click', function(e) {
+document.getElementById('pendingSubRangeBtn')?.addEventListener('click', function(e) {
   e.stopPropagation();
   const startVal = document.getElementById('pendingSubStart').value || null;
   const endVal   = document.getElementById('pendingSubEnd').value   || null;
