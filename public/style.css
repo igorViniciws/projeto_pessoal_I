@@ -2099,7 +2099,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .main { padding: 16px 12px 100px; }
   .check-section { padding: 16px 12px 100px; }
   .goals-grid { grid-template-columns: 1fr; gap: 12px; }
-  #checkGroups > div { grid-template-columns: 1fr !important; gap: 8px !important; }
+  #checkGroups > div { grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; }
+  #checkGroups > div > div { aspect-ratio: 1; }
   .check-score { font-size: 18px; }
   .check-date { font-size: 12px; }
   .bnav-btn span { display: none; }
