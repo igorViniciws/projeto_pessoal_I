@@ -776,6 +776,7 @@ function renderGoals() {
   empty.style.display = 'none';
   grid.innerHTML = goals.map(renderCard).join('');
   bindCardEvents();
+  restoreTimers();
 }
 
 function bindCardEvents() {
@@ -1364,6 +1365,24 @@ function subMini7(checkIns) {
 
 // ---- Timer system ----
 const _timers = {}; // key ↑ { remaining, interval, goalId, subId, label }
+const _TIMER_LS = '__ignite_timer_';
+function _saveTimerLS(key, data) { try { localStorage.setItem(_TIMER_LS + key, JSON.stringify(data)); } catch(e) {} }
+function _clearTimerLS(key) { try { localStorage.removeItem(_TIMER_LS + key); } catch(e) {} }
+function restoreTimers() {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(_TIMER_LS)).forEach(lsKey => {
+      const key = lsKey.slice(_TIMER_LS.length);
+      const d = JSON.parse(localStorage.getItem(lsKey));
+      const remaining = Math.round((d.endTime - Date.now()) / 1000);
+      if (remaining > 0) {
+        startTimer(key, d.goalId, d.subId, d.label, remaining, true);
+      } else {
+        _clearTimerLS(key);
+        showTimerDone(d.label);
+      }
+    });
+  } catch(e) {}
+}
 
 function timerKey(goalId, subId) { return subId ? `${goalId}:${subId}` : goalId; }
 
@@ -1481,19 +1500,23 @@ function openTimer(goalId, subId, label, anchorEl) {
   }, 100);
 }
 
-function startTimer(key, goalId, subId, label, seconds) {
-  if (_timers[key]) stopTimer(key);
-  SoundFX.timerStart();
+function startTimer(key, goalId, subId, label, seconds, restored = false) {
+  if (_timers[key]) { clearInterval(_timers[key].interval); delete _timers[key]; }
+  if (!restored) SoundFX.timerStart();
+  const original = _timers[key]?.original || seconds;
   _timers[key] = { remaining: seconds, original: seconds, goalId, subId, label };
+  _saveTimerLS(key, { endTime: Date.now() + seconds * 1000, original: seconds, goalId, subId, label });
 
-  // Atualiza o botão do card
   updateTimerBtn(key, seconds);
 
   _timers[key].interval = setInterval(() => {
     _timers[key].remaining--;
     updateTimerBtn(key, _timers[key].remaining);
     if (_timers[key].remaining <= 0) {
-      stopTimer(key);
+      _clearTimerLS(key);
+      clearInterval(_timers[key].interval);
+      delete _timers[key];
+      updateTimerBtn(key, null);
       SoundFX.celebration();
       showTimerDone(label);
     }
@@ -1503,6 +1526,7 @@ function startTimer(key, goalId, subId, label, seconds) {
 function stopTimer(key) {
   if (!_timers[key]) return;
   SoundFX.timerStop();
+  _clearTimerLS(key);
   clearInterval(_timers[key].interval);
   delete _timers[key];
   updateTimerBtn(key, null);
