@@ -1420,7 +1420,7 @@ function openTimer(goalId, subId, label, anchorEl) {
       <div class="tp-label">Temporizador · ${label}</div>
       <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p.min?' tp-preset-active':''}" data-min="${p.min}">${p.label}</button>`).join('')}</div>
       <div class="tp-custom-row">
-        <input class="tp-custom-input" id="tp-custom-${key}" type="number" min="0.5" max="12" step="0.5" placeholder="horas (ex: 1.5)" value="${selectedMin ? (selectedMin/60).toFixed(1).replace('.0','') : ''}">
+        <input class="tp-custom-input" id="tp-custom-${key}" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (ex: 1:30)" value="${selectedMin ? (Math.floor(selectedMin/60) + ':' + String(selectedMin%60).padStart(2,'0')) : ''}">
         <button class="tp-start">▶ Iniciar</button>
       </div>`;
   }
@@ -1451,14 +1451,17 @@ function openTimer(goalId, subId, label, anchorEl) {
       });
     });
 
-    // Iniciar com input personalizado (em horas)
+    // Iniciar com input personalizado (HH:MM)
     popup.querySelector('.tp-start')?.addEventListener('click', e => {
       e.stopPropagation();
       const inp = popup.querySelector(`#tp-custom-${key}`);
-      const hrs = parseFloat(inp?.value) || (selectedMin ? selectedMin / 60 : 1);
-      startTimer(key, goalId, subId, label, Math.round(hrs * 3600));
+      const { h, m } = parseTimeStr(inp?.value || '');
+      const totalSec = h * 3600 + m * 60 || (selectedMin ? selectedMin * 60 : 3600);
+      startTimer(key, goalId, subId, label, totalSec);
       popup.remove();
     });
+    // Máscara HH:MM no input personalizado
+    attachTimeInput(popup.querySelector(`#tp-custom-${key}`), () => {});
 
     // Parar
     popup.querySelector('[data-action="stop"]')?.addEventListener('click', e => {
