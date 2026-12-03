@@ -1385,6 +1385,13 @@ function fmtTimerHours(seconds) {
   if (h > 0) return `${h}h${m > 0 ? m.toString().padStart(2,'0') : '00'}`;
   return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
 }
+function fmtExerciseTimer(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
 
 function openTimer(goalId, subId, label, anchorEl) {
   const key = timerKey(goalId, subId);
@@ -4168,7 +4175,7 @@ function openCategoryDetail(name) {
       const running = !!_groupTimerIntervals[name];
       widgetHtml = `
         <div class="cat-detail-widget">
-          <div style="font-size:28px;font-weight:900;color:${done?'#4ade80':cat.color};font-variant-numeric:tabular-nums" id="cdTimerDisplay">${done?'✔ Concluído':String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">${done?'':'restante'}</span></div>
+          <div style="font-size:28px;font-weight:900;color:${done?'#4ade80':cat.color};font-variant-numeric:tabular-nums" id="cdTimerDisplay">${done?'✔ Concluído':fmtExerciseTimer(remaining)} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">${done?'':'restante'}</span></div>
           <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
             <div style="height:100%;width:${pctE}%;background:${done?'#4ade80':cat.color};border-radius:99px;transition:width .3s;" id="cdTimerBar"></div>
           </div>
@@ -4355,8 +4362,7 @@ function openCategoryDetail(name) {
           setTimeout(() => celebrateGroupGoal('exercise', cat.name, `${getGroupMeta(name).goal || 30} min concluídos!`), 300);
           return;
         }
-        const m = Math.floor(remaining/60), s = remaining%60;
-        if (disp) disp.childNodes[0].nodeValue = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} `;
+        if (disp) disp.childNodes[0].nodeValue = fmtExerciseTimer(remaining) + ' ';
         if (bar) bar.style.width = Math.min(100, Math.round(((goalSecs-remaining)/goalSecs)*100)) + '%';
       }, 1000);
       rerender();
