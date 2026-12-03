@@ -4034,6 +4034,113 @@ function isItemDone(cat, it, data) {
   return !!data[it.id];
 }
 
+// ---- Projetos (card fixo no check-in) ----
+const _PROJ_KEY = '__ignite_projects__';
+function loadProjects() { try { return JSON.parse(localStorage.getItem(_PROJ_KEY)) || { intend: [], doing: [] }; } catch(e) { return { intend: [], doing: [] }; } }
+function saveProjects(d) { try { localStorage.setItem(_PROJ_KEY, JSON.stringify(d)); } catch(e) {} }
+
+function _appendProjectsCard(grid) {
+  const proj = loadProjects();
+  const totalDoing = proj.doing.length;
+  const card = document.createElement('div');
+  card.style.cssText = `position:relative;background:rgba(139,92,246,.08);border:1.5px solid rgba(139,92,246,.3);border-radius:18px;padding:16px 14px 14px;cursor:pointer;transition:all .2s;`;
+  card.innerHTML = `
+    <div style="font-size:28px;margin-bottom:8px">🗂️</div>
+    <div style="font-weight:800;font-size:13px;color:#fff;margin-bottom:6px">Projetos</div>
+    <div style="height:3px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;">
+      <div style="height:100%;width:${Math.min(totalDoing * 20, 100)}%;background:#8b5cf6;border-radius:99px;transition:width .3s;"></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+      <span style="font-size:11px;color:rgba(255,255,255,.35);">${proj.intend.length} pretendo · ${totalDoing} fazendo</span>
+    </div>`;
+  card.addEventListener('click', () => openProjectsPopup());
+  card.classList.add('cat-card-anim');
+  grid.appendChild(card);
+}
+
+function openProjectsPopup() {
+  const existing = document.getElementById('projectsPopupOverlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'projectsPopupOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9200;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+
+  function render() {
+    const proj = loadProjects();
+    overlay.innerHTML = `
+      <div style="background:#0f0f18;border-radius:20px;border:1px solid rgba(139,92,246,.25);padding:22px 20px 24px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;position:relative;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <div style="font-size:17px;font-weight:800;color:#fff">🗂️ Projetos</div>
+          <button id="projClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;">✕</button>
+        </div>
+
+        <div style="font-size:12px;font-weight:700;color:rgba(139,92,246,.9);letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px;">💭 Pretendo fazer</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input id="projIntendInput" placeholder="Nome do projeto..." style="flex:1;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.12);border-radius:10px;padding:9px 12px;color:#fff;font-size:14px;font-family:inherit;outline:none;" maxlength="80">
+          <button id="projIntendAdd" style="background:rgba(139,92,246,.2);border:1.5px solid rgba(139,92,246,.4);color:#a78bfa;border-radius:10px;padding:0 14px;font-size:18px;cursor:pointer;font-weight:700;">+</button>
+        </div>
+        <div id="projIntendList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:20px;">
+          ${proj.intend.length ? proj.intend.map((p,i) => `
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.2);border-radius:10px;padding:10px 12px;">
+              <button class="proj-move-doing" data-idx="${i}" style="background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);color:#4ade80;border-radius:6px;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;white-space:nowrap;">▶ Comecei</button>
+              <span style="flex:1;color:rgba(255,255,255,.85);font-size:14px;">${p.name}</span>
+              <button class="proj-rm-intend" data-idx="${i}" style="background:none;border:none;color:rgba(255,255,255,.25);cursor:pointer;font-size:16px;padding:0 4px;">✕</button>
+            </div>`).join('') : '<div style="font-size:13px;color:rgba(255,255,255,.25);padding:8px 0;">Nenhum projeto ainda</div>'}
+        </div>
+
+        <div style="font-size:12px;font-weight:700;color:rgba(74,222,128,.9);letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px;">⚡ Comecei a fazer</div>
+        <div id="projDoingList" style="display:flex;flex-direction:column;gap:6px;">
+          ${proj.doing.length ? proj.doing.map((p,i) => `
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(74,222,128,.07);border:1px solid rgba(74,222,128,.2);border-radius:10px;padding:10px 12px;">
+              <span style="flex:1;color:rgba(255,255,255,.85);font-size:14px;">${p.name}</span>
+              <button class="proj-done-doing" data-idx="${i}" style="background:rgba(74,222,128,.15);border:1px solid rgba(74,222,128,.35);color:#4ade80;border-radius:6px;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;">✓ Concluí</button>
+              <button class="proj-rm-doing" data-idx="${i}" style="background:none;border:none;color:rgba(255,255,255,.25);cursor:pointer;font-size:16px;padding:0 4px;">✕</button>
+            </div>`).join('') : '<div style="font-size:13px;color:rgba(255,255,255,.25);padding:8px 0;">Nada em andamento ainda</div>'}
+        </div>
+      </div>`;
+
+    overlay.querySelector('#projClose').addEventListener('click', () => overlay.remove());
+
+    const addIntend = () => {
+      const inp = overlay.querySelector('#projIntendInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      const p = loadProjects(); p.intend.push({ name, id: Date.now() }); saveProjects(p);
+      inp.value = ''; render(); renderCheckDaily();
+    };
+    overlay.querySelector('#projIntendAdd').addEventListener('click', addIntend);
+    overlay.querySelector('#projIntendInput').addEventListener('keydown', e => { if (e.key === 'Enter') addIntend(); });
+
+    overlay.querySelectorAll('.proj-move-doing').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = loadProjects(); const idx = +btn.dataset.idx;
+        const item = p.intend.splice(idx, 1)[0]; p.doing.push(item); saveProjects(p); render(); renderCheckDaily();
+      });
+    });
+    overlay.querySelectorAll('.proj-rm-intend').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = loadProjects(); p.intend.splice(+btn.dataset.idx, 1); saveProjects(p); render(); renderCheckDaily();
+      });
+    });
+    overlay.querySelectorAll('.proj-done-doing').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = loadProjects(); p.doing.splice(+btn.dataset.idx, 1); saveProjects(p); render(); renderCheckDaily();
+        showToast('Projeto concluído! 🎉', 'success');
+      });
+    });
+    overlay.querySelectorAll('.proj-rm-doing').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = loadProjects(); p.doing.splice(+btn.dataset.idx, 1); saveProjects(p); render(); renderCheckDaily();
+      });
+    });
+  }
+
+  render();
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+}
+
 function renderCheckDaily() {
   const todayFmt = new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' });
   document.getElementById('checkDate').textContent = todayFmt.charAt(0).toUpperCase() + todayFmt.slice(1);
@@ -4079,6 +4186,9 @@ function renderCheckDaily() {
   const grid = document.createElement('div');
   grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:12px;';
   container.appendChild(grid);
+
+  // Card fixo de Projetos
+  _appendProjectsCard(grid);
 
   active.forEach(name => {
     const cat = allCategories().find(c => c.name === name);
