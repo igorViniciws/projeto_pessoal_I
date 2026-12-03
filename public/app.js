@@ -617,21 +617,29 @@ function _showMsPopup(el, cls, icon, label, dayLabel, isDone) {
     <div class="omap-ms-popup-day">${dayLabel}${isDone ? ' ✔ Concluído' : ''}</div>
     <div class="omap-ms-popup-desc">${info.desc || ''}</div>
   </div>`;
-  // overlay para fechar clicando fora
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;';
-  document.body.appendChild(overlay);
   document.body.appendChild(popup);
 
-  popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.92);z-index:9999;opacity:0;transition:opacity .18s,transform .18s;width:min(300px,90vw);';
+  const pw = 280;
+  const rect = el.getBoundingClientRect();
+  let left = rect.left + rect.width / 2 - pw / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+  let top = rect.top - 10;
+  popup.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${pw}px;z-index:9999;opacity:0;transition:opacity .18s,transform .18s;transform:translateY(-100%) scale(.92);transform-origin:bottom center;`;
 
   requestAnimationFrame(() => {
     popup.style.opacity = '1';
-    popup.style.transform = 'translate(-50%,-50%) scale(1)';
+    popup.style.transform = 'translateY(-100%) scale(1)';
+    // se popup saiu do topo, mostra abaixo do ícone
+    const pr = popup.getBoundingClientRect();
+    if (pr.top < 8) {
+      popup.style.top = (rect.bottom + 10) + 'px';
+      popup.style.transform = 'translateY(0) scale(1)';
+      popup.style.transformOrigin = 'top center';
+    }
   });
 
-  const closePopup = () => { popup.remove(); overlay.remove(); };
-  overlay.addEventListener('click', closePopup);
+  const close = e => { if (!popup.contains(e.target) && e.target !== el) { popup.remove(); document.removeEventListener('click', close); } };
+  setTimeout(() => document.addEventListener('click', close), 10);
 
 }
 
