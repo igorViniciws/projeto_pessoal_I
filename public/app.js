@@ -4890,11 +4890,11 @@ function showSosLevelPopup(anchorBtn, data) {
 
   const CARD_TITLES = {
     breath: '🫁 Respiração guiada', ground: '⚓ Ancoragem 5-4-3-2-1',
-    ignis: '🔥 Falar com Ignis', minstep: '👣 Próximo passo mínimo',
+    minstep: '👣 Próximo passo mínimo',
     braindump: '🧠 Descarregar a cabeça',
     priority: '🎯 O que realmente importa hoje?'
   };
-  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', ignis:'sosIgnisBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
+  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
 
   // guarda { parent, nextSibling } para devolver o body ao fechar
   const _bodyOrigin = {};
@@ -4912,9 +4912,6 @@ function showSosLevelPopup(anchorBtn, data) {
     body.style.removeProperty('display');
     document.getElementById('sosCardPopup').classList.add('open');
     document.body.style.overflow = 'hidden';
-    if (card === 'ignis' && document.getElementById('sosIgnisMsgs').children.length === 0) {
-      sosSendMessage('O usuário acabou de abrir o chat de suporte emocional. Dê uma saudação acolhedora e breve, perguntando como ele está agora.', true);
-    }
   }
 
   window.closeSosPopup = function() {
@@ -5058,19 +5055,6 @@ function showSosLevelPopup(anchorBtn, data) {
       GROUND_STEPS.map((_, i) => `<span class="ground-dot${i < _groundStepIdx ? ' done' : i === _groundStepIdx ? ' active' : ''}"></span>`).join('');
   }
 
-  // ---- Ignis SOS ----
-  document.getElementById('sosIgnisQuick').querySelectorAll('.sos-quick-btn').forEach(b => {
-    b.addEventListener('click', () => sosSendMessage(b.dataset.msg));
-  });
-  document.getElementById('btnSosSend').addEventListener('click', () => {
-    const inp = document.getElementById('sosIgnisInput');
-    const msg = inp.value.trim();
-    if (msg) { sosSendMessage(msg); inp.value = ''; }
-  });
-  document.getElementById('sosIgnisInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('btnSosSend').click(); }
-  });
-
   // ---- Brain Dump ----
   document.getElementById('btnBrainDumpAsk').addEventListener('click', async () => {
     const text = document.getElementById('brainDumpInput').value.trim();
@@ -5120,31 +5104,6 @@ function showSosLevelPopup(anchorBtn, data) {
   document.getElementById('btnGenMinStep').addEventListener('click', genMinStep);
 }
 
-function sosMsgBubble(text, isUser) {
-  const msgs = document.getElementById('sosIgnisMsgs');
-  const div = document.createElement('div');
-  div.className = isUser ? 'sos-msg sos-msg-user' : 'sos-msg sos-msg-ignis';
-  div.innerHTML = isUser ? esc(text) : `<img src="ignite-mascot.png" class="sos-ignis-avatar" alt="Ignis"> <span class="sos-msg-bubble">${text}</span>`;
-  msgs.appendChild(div);
-  msgs.scrollTop = msgs.scrollHeight;
-  return div;
-}
-
-async function sosSendMessage(text, silent = false) {
-  if (!silent) sosMsgBubble(text, true);
-  const typingDiv = sosMsgBubble('<span class="typing-dots"><span>.</span><span>.</span><span>.</span></span>', false);
-  try {
-    const level = _sosLevel || 5;
-    const r = await fetch('/api/sos', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ message: text, mode: 'sos', sosLevel: level })
-    });
-    const d = await r.json();
-    typingDiv.querySelector('.sos-msg-bubble').innerHTML = formatMsg(d.reply || 'Estou aqui com você.');
-  } catch(e) {
-    typingDiv.querySelector('.sos-msg-bubble').textContent = 'Estou aqui. Respira comigo.';
-  }
-}
 
 async function genMinStep() {
   const btn = document.getElementById('btnGenMinStep');

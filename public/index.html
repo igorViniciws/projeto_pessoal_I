@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=167">
+  <link rel="stylesheet" href="style.css?v=168">
 </head>
 <body>
 
@@ -240,24 +240,6 @@
     </div>
 
     <!-- Ignis SOS -->
-    <div class="sos-card" id="sosCardIgnis">
-      <div class="sos-card-header">
-        <span class="sos-card-icon">🔥</span>
-        <div>
-          <div class="sos-card-title">Falar com Ignis</div>
-          <div class="sos-card-desc">Suporte imediato, sem julgamento</div>
-        </div>
-        <button class="sos-card-toggle" data-card="ignis">▶</button>
-      </div>
-      <div class="sos-card-body" id="sosIgnisBody" style="display:none">
-        <div class="sos-ignis-msgs" id="sosIgnisMsgs"></div>
-        <div class="sos-ignis-quick" id="sosIgnisQuick" style="display:none"></div>
-        <div class="sos-ignis-input-row">
-          <textarea class="sos-ignis-input" id="sosIgnisInput" placeholder="Como você está se sentindo?" rows="2"></textarea>
-          <button class="btn-sos-send" id="btnSosSend">➤</button>
-        </div>
-      </div>
-    </div>
 
   </div>
 
@@ -725,7 +707,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=174"></script>
+<script src="app.js?v=175"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
