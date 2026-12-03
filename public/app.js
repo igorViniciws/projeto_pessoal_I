@@ -4773,6 +4773,9 @@ function initSos() {
   document.getElementById('btnNoEnergyClose').addEventListener('click', () => {
     document.getElementById('sosNoEnergyOverlay').style.display = 'none';
   });
+  document.getElementById('sosNoEnergyOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+  });
   document.querySelectorAll('.sos-neoption').forEach(b => {
     b.addEventListener('click', () => {
       document.querySelectorAll('.sos-neoption').forEach(x => x.classList.remove('active'));
