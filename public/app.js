@@ -3515,7 +3515,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const tab = btn.dataset.tab;
-    ['tabMetas','tabCheck','tabSos','tabPerfil'].forEach(id => {
+    ['tabMetas','tabCheck','tabDash','tabSos','tabPerfil'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       const show = (id === `tab${tab.charAt(0).toUpperCase()+tab.slice(1)}`);
@@ -3524,6 +3524,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     });
     if (tab === 'check') renderCheckDaily();
     if (tab === 'sos') initSos();
+    if (tab === 'dash') renderDashboard();
     // FAB muda conforme a aba
     const fab = document.getElementById('btnAdd');
     if (fab) {
@@ -5282,6 +5283,166 @@ function showSosLevelPopup(anchorBtn, data) {
 }
 
 
+
+// ---- Dashboard ----
+async function renderDashboard() {
+  const el = document.getElementById('dashContent');
+  el.innerHTML = '<div style="text-align:center;padding:40px;opacity:.5">Carregando...</div>';
+
+  const r = await fetch('/api/goals');
+  const goals = await r.json();
+  if (!goals.length) {
+    el.innerHTML = '<div style="text-align:center;padding:60px 20px;opacity:.5;font-size:15px">Nenhuma meta ainda.<br>Crie metas para ver seus stats!</div>';
+    return;
+  }
+
+  // helpers
+  const today = new Date().toISOString().split('T')[0];
+  const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().split('T')[0]; };
+  const last30 = Array.from({length:30}, (_,i) => daysAgo(29 - i));
+  const last7  = last30.slice(-7);
+
+  // streaks globais
+  const totalCheckins = goals.reduce((a,g) => a + (g.checkIns||[]).length, 0);
+  const doneToday = goals.filter(g => (g.checkIns||[]).includes(today)).length;
+  const bestStreak = goals.reduce((m,g) => Math.max(m, g.longestStreak||0), 0);
+  const avgStreak = goals.length ? Math.round(goals.reduce((a,g) => a + (g.streak||0), 0) / goals.length) : 0;
+
+  // atividade dos últimos 30 dias (heatmap)
+  const actMap = {};
+  goals.forEach(g => {
+    (g.checkIns||[]).forEach(d => { actMap[d] = (actMap[d]||0) + 1; });
+    (g.subcategories||[]).forEach(s => (s.checkIns||[]).forEach(d => { actMap[d] = (actMap[d]||0) + 1; }));
+  });
+  const maxAct = Math.max(1, ...Object.values(actMap));
+
+  function heatCell(d) {
+    const v = actMap[d] || 0;
+    const pct = v / maxAct;
+    const alpha = pct === 0 ? 0.07 : 0.15 + pct * 0.85;
+    const color = pct === 0 ? 'rgba(255,255,255,.07)' : `rgba(255,107,0,${alpha.toFixed(2)})`;
+    const dd = d.slice(8);
+    return `<div class="dash-heat-cell" style="background:${color}" title="${d}: ${v} check-ins"><span>${dd}</span></div>`;
+  }
+
+  // barras por meta (últimos 30 dias)
+  function barChart(goal) {
+    const allCIs = new Set([...(goal.checkIns||[])]);
+    (goal.subcategories||[]).forEach(s => (s.checkIns||[]).forEach(d => allCIs.add(d)));
+    const bars = last30.map(d => allCIs.has(d) ? 1 : 0);
+    const pct30 = Math.round(bars.reduce((a,b)=>a+b,0) / 30 * 100);
+    return { bars, pct30 };
+  }
+
+  // sparkline de check-ins diários (soma de todas as metas)
+  function globalSparkline() {
+    return last30.map(d => actMap[d] || 0);
+  }
+
+  const spark = globalSparkline();
+  const sparkMax = Math.max(1, ...spark);
+
+  // render
+  let html = `
+  <div class="dash-header">
+    <h2 class="dash-title">📊 Sua Evolução</h2>
+    <p class="dash-sub">Últimos 30 dias de fogo</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="dash-kpis">
+    <div class="dash-kpi">
+      <div class="dash-kpi-val">${doneToday}/${goals.length}</div>
+      <div class="dash-kpi-label">Hoje</div>
+    </div>
+    <div class="dash-kpi">
+      <div class="dash-kpi-val">${avgStreak}d</div>
+      <div class="dash-kpi-label">Streak médio</div>
+    </div>
+    <div class="dash-kpi">
+      <div class="dash-kpi-val">${bestStreak}d</div>
+      <div class="dash-kpi-label">Maior streak</div>
+    </div>
+    <div class="dash-kpi">
+      <div class="dash-kpi-val">${totalCheckins}</div>
+      <div class="dash-kpi-label">Total check-ins</div>
+    </div>
+  </div>
+
+  <!-- Sparkline global -->
+  <div class="dash-card">
+    <div class="dash-card-title">⚡ Atividade diária (30 dias)</div>
+    <div class="dash-spark-wrap">
+      ${spark.map((v,i) => {
+        const h = Math.round(4 + (v/sparkMax)*52);
+        const alpha = v === 0 ? 0.1 : 0.3 + (v/sparkMax)*0.7;
+        const isToday = i === 29;
+        return `<div class="dash-spark-bar${isToday?' dash-spark-today':''}" style="height:${h}px;background:rgba(255,107,0,${alpha})" title="${last30[i]}: ${v}"></div>`;
+      }).join('')}
+    </div>
+    <div class="dash-spark-labels"><span>${last30[0].slice(5)}</span><span>Hoje</span></div>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="dash-card">
+    <div class="dash-card-title">🗓 Heatmap de consistência</div>
+    <div class="dash-heat-grid">
+      ${last30.map(d => heatCell(d)).join('')}
+    </div>
+  </div>
+
+  <!-- Por meta -->
+  <div class="dash-card-title" style="margin:24px 0 12px;font-size:16px;font-weight:700;color:rgba(255,255,255,.9)">🎯 Por categoria</div>
+  ${goals.map(g => {
+    const { bars, pct30 } = barChart(g);
+    const subs = g.subcategories || [];
+    const icon = g.icon || '🎯';
+    const streak = g.streak || 0;
+    const color = streak === 0 ? '#888' : streak < 3 ? '#ff6b00' : streak >= 10 ? '#ffcc00' : '#ff9500';
+    return `
+    <div class="dash-card dash-goal-card">
+      <div class="dash-goal-header">
+        <span class="dash-goal-icon">${icon}</span>
+        <div class="dash-goal-info">
+          <div class="dash-goal-name">${g.title}</div>
+          <div class="dash-goal-streak" style="color:${color}">🔥 ${streak} dias seguidos</div>
+        </div>
+        <div class="dash-pct-ring">
+          <svg viewBox="0 0 36 36" width="48" height="48">
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="3.2"/>
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="${color}" stroke-width="3.2"
+              stroke-dasharray="${pct30} ${100-pct30}" stroke-dashoffset="25" stroke-linecap="round"/>
+          </svg>
+          <span class="dash-pct-label">${pct30}%</span>
+        </div>
+      </div>
+      <!-- mini bar chart 30 dias -->
+      <div class="dash-mini-bars">
+        ${bars.map((v,i) => `<div class="dash-mini-bar${v?' done':''}" title="${last30[i]}"></div>`).join('')}
+      </div>
+      ${subs.length ? `
+      <div class="dash-subs">
+        ${subs.map(s => {
+          const sCIs = new Set(s.checkIns||[]);
+          const sBars = last30.map(d => sCIs.has(d)?1:0);
+          const sPct = Math.round(sBars.reduce((a,b)=>a+b,0)/30*100);
+          const ss = s.streak||0;
+          return `
+          <div class="dash-sub-row">
+            <div class="dash-sub-name">${s.name}</div>
+            <div class="dash-sub-bars">
+              ${sBars.map((v,i)=>`<div class="dash-sub-bar${v?' done':''}" title="${last30[i]}"></div>`).join('')}
+            </div>
+            <div class="dash-sub-pct">${sPct}%</div>
+          </div>`;
+        }).join('')}
+      </div>` : ''}
+    </div>`;
+  }).join('')}
+  `;
+
+  el.innerHTML = html;
+}
 
 // ---- Init ----
 loadGoals();

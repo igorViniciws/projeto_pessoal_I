@@ -2357,6 +2357,56 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .fab { bottom: 58px; }
 }
 
+/* ===== DASHBOARD ===== */
+.dash-header { margin-bottom:20px; }
+.dash-title { font-size:22px;font-weight:800;color:#fff;margin:0 0 4px; }
+.dash-sub { font-size:13px;color:rgba(255,255,255,.45);margin:0; }
+
+.dash-kpis { display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px; }
+.dash-kpi { background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 8px;text-align:center; }
+.dash-kpi-val { font-size:20px;font-weight:800;color:#ff9500;line-height:1; }
+.dash-kpi-label { font-size:10px;color:rgba(255,255,255,.45);margin-top:4px;text-transform:uppercase;letter-spacing:.5px; }
+
+.dash-card { background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:16px;margin-bottom:14px; }
+.dash-card-title { font-size:13px;font-weight:700;color:rgba(255,255,255,.6);margin-bottom:12px;letter-spacing:.3px;text-transform:uppercase; }
+
+/* sparkline */
+.dash-spark-wrap { display:flex;align-items:flex-end;gap:3px;height:60px;padding:4px 0; }
+.dash-spark-bar { flex:1;border-radius:3px 3px 0 0;min-width:0;transition:opacity .2s; }
+.dash-spark-today { outline:2px solid rgba(255,107,0,.7);border-radius:3px; }
+.dash-spark-labels { display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,.3);margin-top:4px; }
+
+/* heatmap */
+.dash-heat-grid { display:grid;grid-template-columns:repeat(10,1fr);gap:5px; }
+.dash-heat-cell { aspect-ratio:1;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:default;transition:transform .15s; }
+.dash-heat-cell:hover { transform:scale(1.15); }
+.dash-heat-cell span { font-size:8px;color:rgba(255,255,255,.35);font-weight:600; }
+
+/* goal cards */
+.dash-goal-card { }
+.dash-goal-header { display:flex;align-items:center;gap:12px;margin-bottom:12px; }
+.dash-goal-icon { font-size:28px;line-height:1; }
+.dash-goal-info { flex:1; }
+.dash-goal-name { font-size:14px;font-weight:700;color:rgba(255,255,255,.9); }
+.dash-goal-streak { font-size:12px;margin-top:2px; }
+.dash-pct-ring { position:relative;width:48px;height:48px;flex-shrink:0; }
+.dash-pct-ring svg { position:absolute;top:0;left:0;transform:rotate(-90deg); }
+.dash-pct-label { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:rgba(255,255,255,.8); }
+
+/* mini bars 30 dias */
+.dash-mini-bars { display:flex;gap:2px;height:28px;align-items:flex-end;margin-bottom:4px; }
+.dash-mini-bar { flex:1;height:6px;border-radius:2px;background:rgba(255,255,255,.08);transition:height .2s; }
+.dash-mini-bar.done { height:22px;background:rgba(255,107,0,.65); }
+
+/* subcategorias */
+.dash-subs { margin-top:12px;border-top:1px solid rgba(255,255,255,.06);padding-top:12px;display:flex;flex-direction:column;gap:8px; }
+.dash-sub-row { display:flex;align-items:center;gap:8px; }
+.dash-sub-name { font-size:11px;color:rgba(255,255,255,.55);width:90px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.dash-sub-bars { display:flex;gap:1.5px;height:20px;align-items:flex-end;flex:1; }
+.dash-sub-bar { flex:1;height:4px;border-radius:1px;background:rgba(255,255,255,.06); }
+.dash-sub-bar.done { height:16px;background:rgba(139,92,246,.7); }
+.dash-sub-pct { font-size:10px;font-weight:700;color:rgba(255,255,255,.4);width:28px;text-align:right;flex-shrink:0; }
+
 /* --- Impressão --- */
 @media print {
   .bottom-nav, .header, .fab, .chat-panel { display: none !important; }
