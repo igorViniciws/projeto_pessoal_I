@@ -3904,9 +3904,9 @@ const CUSTOM_CAT_ICONS  = ALL_ICONS;
 function openCategoryPicker() {
   const active = new Set(loadActiveCategories());
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.85);display:flex;align-items:flex-end;justify-content:center;';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
   const sheet = document.createElement('div');
-  sheet.style.cssText = 'background:#0f0f18;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:20px 20px 44px;border-top:1px solid rgba(255,255,255,.1);max-height:90vh;overflow-y:auto;';
+  sheet.style.cssText = 'background:#0f0f18;border-radius:20px;width:100%;max-width:520px;padding:20px 20px 32px;border:1px solid rgba(255,255,255,.1);max-height:90vh;overflow-y:auto;';
 
   let newIcon = '⭐';
   let newColor = CUSTOM_CAT_COLORS[0];
