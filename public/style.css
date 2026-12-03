@@ -821,7 +821,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .sub-section { padding: 20px 24px; border-bottom: 1px solid var(--border); }
 .sub-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .sub-section-header h3 { font-size: 15px; font-weight: 700; }
-.btn-sm-add { background: linear-gradient(135deg, var(--flame1) 0%, var(--ember) 100%); border: none; color: #fff; border-radius: 8px; padding: 5px 14px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all .18s cubic-bezier(.34,1.56,.64,1); letter-spacing: .3px; box-shadow: 0 2px 8px rgba(255,107,0,.3), inset 0 1px 0 rgba(255,255,255,.15); }
+.btn-sm-add { background: rgba(255,107,0,.15); border: 1px solid rgba(255,107,0,.4); color: #ff9500; border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all .18s; letter-spacing: .2px; }
 .btn-sm-add:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(255,107,0,.5), inset 0 1px 0 rgba(255,255,255,.15); }
 .btn-sm-add:active { transform: scale(.97); }
 
