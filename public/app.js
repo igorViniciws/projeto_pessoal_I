@@ -761,6 +761,7 @@ async function loadGoals() {
   } catch(e) { showToast('Erro ao carregar metas', 'error'); }
 }
 
+let _groupTimersRestored = false;
 function renderGoals() {
   const grid = document.getElementById('goalsGrid');
   const empty = document.getElementById('emptyState');
@@ -769,6 +770,7 @@ function renderGoals() {
   grid.innerHTML = goals.map(renderCard).join('');
   bindCardEvents();
   restoreTimers();
+  if (!_groupTimersRestored) { _groupTimersRestored = true; restoreGroupTimers(); }
 }
 
 function bindCardEvents() {
@@ -3613,6 +3615,66 @@ function groupSparkline(group, goal) {
 
 // ---- Active timers ----
 const _groupTimerIntervals = {};
+const _GTIMER_LS = '__ignite_gtimer_';
+function _saveGTimerLS(name, endTime, goalSecs) {
+  try { localStorage.setItem(_GTIMER_LS + name, JSON.stringify({ endTime, goalSecs })); } catch(e) {}
+}
+function _clearGTimerLS(name) {
+  try { localStorage.removeItem(_GTIMER_LS + name); } catch(e) {}
+}
+
+function _startGroupTimer(name, goalSecs, remaining) {
+  if (_groupTimerIntervals[name]) { clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name]; }
+  const doneFlagKey = `__timerDone_${name}_${today()}`;
+  if (localStorage.getItem(doneFlagKey)) return;
+  _saveGTimerLS(name, Date.now() + remaining * 1000, goalSecs);
+  setGroupValue(name, remaining);
+  _groupTimerIntervals[name] = setInterval(() => {
+    remaining--;
+    setGroupValue(name, remaining);
+    const disp = document.getElementById('cdTimerDisplay');
+    const bar = document.getElementById('cdTimerBar');
+    if (remaining <= 0) {
+      _clearGTimerLS(name);
+      clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
+      const h2 = loadGroupHistory(); const todayStr = dateMinusDays(0);
+      if (!h2[name]) h2[name] = {}; h2[name][todayStr] = goalSecs;
+      saveGroupHistory(h2);
+      localStorage.setItem(doneFlagKey, '1');
+      setGroupValue(name, 0);
+      if (disp) { disp.childNodes[0].nodeValue = '✔ Concluído '; disp.style.color = '#4ade80'; }
+      if (bar) { bar.style.width = '100%'; bar.style.background = '#4ade80'; }
+      renderCheckDaily();
+      setTimeout(() => celebrateGroupGoal('exercise', name, `${Math.round(goalSecs/60)} min concluídos!`), 300);
+      return;
+    }
+    if (disp) disp.childNodes[0].nodeValue = fmtExerciseTimer(remaining) + ' ';
+    if (bar) bar.style.width = Math.min(100, Math.round(((goalSecs-remaining)/goalSecs)*100)) + '%';
+  }, 1000);
+}
+
+function restoreGroupTimers() {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(_GTIMER_LS)).forEach(lsKey => {
+      const name = lsKey.slice(_GTIMER_LS.length);
+      const d = JSON.parse(localStorage.getItem(lsKey));
+      const remaining = Math.round((d.endTime - Date.now()) / 1000);
+      const doneFlagKey = `__timerDone_${name}_${today()}`;
+      if (localStorage.getItem(doneFlagKey)) { _clearGTimerLS(name); return; }
+      if (remaining > 0) {
+        _startGroupTimer(name, d.goalSecs, remaining);
+      } else {
+        // timer acabou enquanto o app estava fechado
+        _clearGTimerLS(name);
+        const h2 = loadGroupHistory(); const todayStr = dateMinusDays(0);
+        if (!h2[name]) h2[name] = {}; h2[name][todayStr] = d.goalSecs;
+        saveGroupHistory(h2);
+        localStorage.setItem(doneFlagKey, '1');
+        setGroupValue(name, 0);
+      }
+    });
+  } catch(e) {}
+}
 
 function getCheckSummary() {
   const items = loadCheckItems();
@@ -4336,39 +4398,22 @@ function openCategoryDetail(name) {
 
     // exercise — countdown timer
     document.getElementById('cdTimerToggle')?.addEventListener('click', () => {
-      if (_groupTimerIntervals[name]) { clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name]; rerender(); return; }
+      if (_groupTimerIntervals[name]) {
+        // Pausar: salva restante mas limpa o endTime absoluto para não retomar sozinho
+        clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
+        _clearGTimerLS(name);
+        rerender(); return;
+      }
       const goalSecs = (getGroupMeta(name).goal || 30) * 60;
       let remaining = getGroupValue(name);
-      // se já foi concluído hoje, não iniciar de novo
-      const doneFlagKey = `__timerDone_${name}_${today()}`;
-      if (localStorage.getItem(doneFlagKey)) return;
+      if (localStorage.getItem(`__timerDone_${name}_${today()}`)) return;
       if (remaining <= 0) remaining = goalSecs;
-      _groupTimerIntervals[name] = setInterval(() => {
-        remaining--;
-        setGroupValue(name, remaining);
-        const disp = document.getElementById('cdTimerDisplay');
-        const bar = document.getElementById('cdTimerBar');
-        if (remaining <= 0) {
-          clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
-          // salva goalSecs no histórico (concluído) e marca flag de done
-          const h = loadGroupHistory(); const todayStr = dateMinusDays(0);
-          if (!h[name]) h[name] = {}; h[name][todayStr] = goalSecs;
-          saveGroupHistory(h);
-          localStorage.setItem(doneFlagKey, '1');
-          setGroupValue(name, 0);
-          if (disp) { disp.childNodes[0].nodeValue = '✔ Concluído '; disp.style.color = '#4ade80'; }
-          if (bar) { bar.style.width = '100%'; bar.style.background = '#4ade80'; }
-          renderCheckDaily();
-          setTimeout(() => celebrateGroupGoal('exercise', cat.name, `${getGroupMeta(name).goal || 30} min concluídos!`), 300);
-          return;
-        }
-        if (disp) disp.childNodes[0].nodeValue = fmtExerciseTimer(remaining) + ' ';
-        if (bar) bar.style.width = Math.min(100, Math.round(((goalSecs-remaining)/goalSecs)*100)) + '%';
-      }, 1000);
+      _startGroupTimer(name, goalSecs, remaining);
       rerender();
     });
     document.getElementById('cdTimerReset')?.addEventListener('click', () => {
       clearInterval(_groupTimerIntervals[name]); delete _groupTimerIntervals[name];
+      _clearGTimerLS(name);
       localStorage.removeItem(`__timerDone_${name}_${today()}`);
       setGroupValue(name, 0); rerender(); renderCheckDaily();
     });
