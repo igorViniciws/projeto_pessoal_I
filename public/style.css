@@ -657,6 +657,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .dh-cat-blocks { display: flex; flex-direction: column; gap: 12px; }
 .dh-contrib-wrap { display: flex; flex-direction: column; gap: 8px; }
 .dh-sub-label { font-size: 11px; font-weight: 700; color: var(--text2); letter-spacing: .3px; margin-bottom: 2px; }
+.dh-date-range { display: block; font-size: 11px; color: rgba(255,149,0,.8); font-weight: 600; margin-bottom: 4px; letter-spacing: .2px; }
 .dh-contrib-inner { display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .dh-contrib-inner::-webkit-scrollbar { height: 3px; }
 .dh-contrib-inner::-webkit-scrollbar-track { background: transparent; }

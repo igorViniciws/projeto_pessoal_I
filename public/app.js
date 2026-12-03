@@ -331,37 +331,21 @@ function miniHeatmap28(checkIns) {
 }
 
 // Renderiza um bloco de células de heatmap com layout em semanas
-function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false, startDate = null) {
+function _buildDeadlineBlock(cells, doneCount, totalDays, label, large = false, startDate = null, endDate = null) {
   const pct = totalDays > 0 ? Math.round((doneCount / totalDays) * 100) : 0;
-  const DAY_LABELS = ['D','S','T','Q','Q','S','S'];
-  const dayLabels = DAY_LABELS.map((l,i) =>
-    `<span class="dh-row-lbl" style="grid-row:${i+1}">${i%2===1?l:''}</span>`).join('');
+  const flame = pct >= 100 ? '🔥' : pct >= 70 ? '⚡' : pct >= 40 ? '📈' : '🌱';
 
-  // Month labels above grid
-  let monthsHtml = '';
-  if (startDate) {
-    const MONTHS_SHORT = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-    const startD = new Date(startDate + 'T00:00:00');
-    const startDow = startD.getDay();
-    let cur = new Date(startD);
-    let cellIdx = startDow; // first real cell index (after spacers)
-    let lastMonth = -1;
-    for (let i = 0; i < totalDays; i++) {
-      const m = cur.getMonth();
-      if (m !== lastMonth) {
-        const col = Math.floor((cellIdx) / 7) + 1;
-        monthsHtml += `<span class="dh-month-lbl" style="grid-column:${col}">${MONTHS_SHORT[m]}</span>`;
-        lastMonth = m;
-      }
-      cur.setDate(cur.getDate() + 1);
-      cellIdx++;
-    }
+  let dateRange = '';
+  if (startDate && endDate) {
+    dateRange = `<span class="dh-date-range">${formatCalDate(startDate)} → ${formatCalDate(endDate)}</span>`;
+  } else if (startDate) {
+    dateRange = `<span class="dh-date-range">Desde ${formatCalDate(startDate)}</span>`;
   }
 
-  const flame = pct >= 100 ? '🔥' : pct >= 70 ? '⚡' : pct >= 40 ? '📈' : '🌱';
   return `
     <div class="dh-contrib-wrap">
       ${label ? `<div class="dh-sub-label">${label}</div>` : ''}
+      ${dateRange}
       <div class="dh-contrib-inner">
         <div class="dh-contrib-grid">${cells}</div>
       </div>
@@ -407,18 +391,19 @@ function _buildCells(set, startD, totalDays, todayStr) {
 }
 
 // Heatmap baseado no prazo de conclusão: N quadradinhos = N dias do início ao prazo
-function deadlineHeatmap(checkIns, createdAt, deadline, large = false) {
+function deadlineHeatmap(checkIns, startDate, deadline, large = false) {
   if (!deadline || deadline.startsWith('freq:')) return miniHeatmap28(checkIns);
   const set = new Set(checkIns || []);
   const todayStr = today();
-  const startStr = deadline >= todayStr ? todayStr : (createdAt || todayStr).split('T')[0];
+  // usa startDate do range picker se disponível, senão usa hoje
+  const startStr = startDate ? (typeof startDate === 'string' && startDate.includes('T') ? startDate.split('T')[0] : startDate) : todayStr;
   const startD = new Date(startStr + 'T00:00:00');
   const endD = new Date(deadline + 'T00:00:00');
   const totalDays = Math.round((endD - startD) / 86400000) + 1;
-  if (totalDays <= 0 || totalDays > 365) return miniHeatmap28(checkIns);
+  if (totalDays <= 0 || totalDays > 730) return miniHeatmap28(checkIns);
 
   const { cells, done } = _buildCells(set, startD, totalDays, todayStr);
-  return _buildDeadlineBlock(cells, done, totalDays, '', large, startStr);
+  return _buildDeadlineBlock(cells, done, totalDays, '', large, startStr, deadline);
 }
 
 // Heatmap unificado da categoria: um calendário do início mais cedo até o fim mais tarde
@@ -456,8 +441,11 @@ function categoryDeadlineHeatmap(subs) {
     return { sub, start: s, end: e, set: new Set(sub.checkIns || []) };
   });
 
-  let allCells = '';
+  // Spacers para alinhar o primeiro dia com o dia da semana correto
+  const startDow = startD.getDay();
+  let allCells = Array.from({length: startDow}, () => `<div class="dh-cell dh-spacer"></div>`).join('');
   let doneCount = 0, workingDays = 0;
+  let lastMonth = startD.getMonth();
 
   for (let i = 0; i < totalDays; i++) {
     const d = new Date(startD); d.setDate(d.getDate() + i);
@@ -465,9 +453,14 @@ function categoryDeadlineHeatmap(subs) {
     const isFuture = ds > todayStr;
     const isToday  = ds === todayStr;
 
+    // Separador de mês (coluna gap ao virar o mês no Domingo)
+    if (i > 0 && d.getDay() === 0 && d.getMonth() !== lastMonth) {
+      allCells += Array.from({length: 7}, () => `<div class="dh-cell dh-spacer dh-month-gap"></div>`).join('');
+    }
+    lastMonth = d.getMonth();
+
     // Quais subs estão ativas nesse dia?
     const activeSubs = subInfos.filter(si => ds >= si.start && ds <= si.end);
-    // Quais subs foram checadas nesse dia?
     const doneSubs   = activeSubs.filter(si => si.set.has(ds));
 
     const isWorking = activeSubs.length > 0;
@@ -477,10 +470,9 @@ function categoryDeadlineHeatmap(subs) {
     if (isDone) doneCount++;
 
     let cls = 'dh-cell';
-    if (!isWorking)      cls += ' dh-inactive-range';   // dia fora do range de qualquer sub
+    if (!isWorking)      cls += ' dh-inactive-range';
     else if (isDone)     cls += ' dh-done';
     else if (isFuture)   cls += ' dh-future';
-    // else = passado ativo não feito (padrão)
     if (isToday) cls += ' dh-today';
 
     const tip = activeSubs.map(si => `${si.sub.icon} ${si.sub.name}${si.set.has(ds)?' ✓':''}`).join(', ') || 'Sem atividade';
@@ -488,7 +480,7 @@ function categoryDeadlineHeatmap(subs) {
   }
 
   if (!workingDays) return miniHeatmap28([]);
-  return _buildDeadlineBlock(allCells, doneCount, workingDays, '', true, globalStart);
+  return _buildDeadlineBlock(allCells, doneCount, workingDays, '', true, globalStart, globalEnd);
 }
 
 // ---- Streak bar com meta ----
@@ -1000,7 +992,7 @@ function populateDetail(goal) {
     if (hasSubs2) {
       hm28.innerHTML = categoryDeadlineHeatmap(subs);
     } else {
-      hm28.innerHTML = deadlineHeatmap(goal.checkIns, goal.createdAt, goal.deadline);
+      hm28.innerHTML = deadlineHeatmap(goal.checkIns, goal.startDate || goal.createdAt, goal.deadline);
     }
     // Clique abre popup ampliado
     hm28.onclick = () => openHeatmapPopup(goal, hasSubs2, subs, effectiveCheckIns);
@@ -1062,7 +1054,7 @@ function openHeatmapPopup(goal, hasSubs, subs, effectiveCheckIns) {
 
   const contentHtml = hasSubs
     ? categoryDeadlineHeatmap(subs)
-    : deadlineHeatmap(effectiveCheckIns, goal.createdAt, goal.deadline, true);
+    : deadlineHeatmap(effectiveCheckIns, goal.startDate || goal.createdAt, goal.deadline, true);
 
   const overlay = document.createElement('div');
   overlay.id = 'heatmapPopupOverlay';
@@ -1682,7 +1674,7 @@ function openSubDetail(goal, sub) {
 
   // 28-day heatmap
   const sdHm28 = document.getElementById('sdHeatmap28');
-  if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(sub.checkIns, sub.createdAt, sub.deadline, true);
+  if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(sub.checkIns, sub.startDate || sub.createdAt, sub.deadline, true);
 
   // Weekly chart
   // gráfico semanal removido
@@ -3217,7 +3209,7 @@ async function saveSdDeadline(dl) {
     const goal = await (await fetch(`/api/goals/${_sdGoal.id}`)).json();
     currentDetailGoal = goal; renderSubs(goal);
     const sdHm28 = document.getElementById('sdHeatmap28');
-    if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(_sdSub.checkIns, _sdSub.createdAt, _sdSub.deadline, true);
+    if (sdHm28) sdHm28.innerHTML = deadlineHeatmap(_sdSub.checkIns, _sdSub.startDate || _sdSub.createdAt, _sdSub.deadline, true);
     showToast(dl ? `Prazo: ${formatCalDate(dl)}` : 'Prazo removido.', 'success');
   }
 }
