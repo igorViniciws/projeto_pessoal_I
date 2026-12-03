@@ -122,7 +122,10 @@ function calcStreak(checkIns) {
 
 function ofensivaDaysLeft(o) {
   if (!o || !o.active) return null;
-  const elapsed = Math.floor((Date.now() - new Date(o.startDate).getTime()) / 86400000);
+  const today = new Date().toISOString().split('T')[0];
+  const start = o.startDate.split('T')[0];
+  const msPerDay = 86400000;
+  const elapsed = Math.round((new Date(today).getTime() - new Date(start).getTime()) / msPerDay);
   return Math.max(0, o.days - elapsed);
 }
 
