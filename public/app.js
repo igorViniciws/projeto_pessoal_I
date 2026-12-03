@@ -597,12 +597,53 @@ function globalOfensivaHTML() {
   </div>`;
 }
 
+const _MS_INFO = {
+  'ms-start':   { title:'Largada', desc:'Você deu o primeiro passo. O começo é onde a maioria desiste — você não desistiu.' },
+  'ms-quarter': { title:'25% concluído', desc:'Um quarto da jornada conquistado. O ritmo está formado, o hábito ganha raízes.' },
+  'ms-half':    { title:'Meio do caminho', desc:'Metade feita. Você já provou que é capaz de ir longe. Agora é só continuar.' },
+  'ms-three':   { title:'75% — Reta final', desc:'Três quartos vencidos. O fim está à vista. Não deixe o esforço virar fumaça agora.' },
+  'ms-end':     { title:'VITÓRIA 🏆', desc:'Missão completa. Você transformou intenção em resultado. Isso não tem preço.' },
+};
+
+function _showMsPopup(el, cls, icon, label, dayLabel, isDone) {
+  document.querySelectorAll('.omap-ms-popup').forEach(p => p.remove());
+  const info = _MS_INFO[cls] || {};
+  const isEnd = cls === 'ms-end';
+  const popup = document.createElement('div');
+  popup.className = `omap-ms-popup${isEnd ? ' ms-end-popup' : ''}`;
+  popup.innerHTML = `<div class="omap-ms-popup-inner">
+    <span class="omap-ms-popup-icon">${icon}</span>
+    <div class="omap-ms-popup-title">${info.title || label}</div>
+    <div class="omap-ms-popup-day">${dayLabel}${isDone ? ' ✔ Concluído' : ''}</div>
+    <div class="omap-ms-popup-desc">${info.desc || ''}</div>
+  </div>`;
+  document.body.appendChild(popup);
+
+  const rect = el.getBoundingClientRect();
+  const pw = 260;
+  let left = rect.left + rect.width / 2 - pw / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+  popup.style.left = left + 'px';
+  popup.style.top = (rect.top - 10) + 'px';
+  popup.style.width = pw + 'px';
+  popup.style.transform = 'translateY(-100%) scale(.95)';
+  popup.style.transformOrigin = 'bottom center';
+
+  requestAnimationFrame(() => {
+    popup.classList.add('visible');
+    popup.style.transform = 'translateY(-100%) scale(1)';
+  });
+
+  const close = e => { if (!popup.contains(e.target) && e.target !== el) { popup.remove(); document.removeEventListener('click', close); } };
+  setTimeout(() => document.addEventListener('click', close), 10);
+}
+
 function buildOfensivaMap(total, done) {
   const MAX_NODES = Math.min(total, 24);
   const daysPerNode = total / MAX_NODES;
   const MILESTONES = {
     0: { icon:'⚔️', label:'Início', cls:'ms-start' },
-    [Math.round(MAX_NODES * 0.25)]: { icon:'⛽️', label:'1/4', cls:'ms-quarter' },
+    [Math.round(MAX_NODES * 0.25)]: { icon:'⛽', label:'1/4', cls:'ms-quarter' },
     [Math.round(MAX_NODES * 0.5)]:  { icon:'💪', label:'Meio', cls:'ms-half' },
     [Math.round(MAX_NODES * 0.75)]: { icon:'⚔️', label:'3/4', cls:'ms-three' },
     [MAX_NODES - 1]: { icon:'🏆', label:'Vitória', cls:'ms-end' },
@@ -616,29 +657,39 @@ function buildOfensivaMap(total, done) {
     const ms = MILESTONES[i];
     const isMilestone = !!ms;
 
-    // Linha antes do nó
     if (i > 0) {
       const prevDone = Math.round(i * daysPerNode) <= done;
       html += `<div class="omap-seg${prevDone ? ' seg-done' : isCurrent ? ' seg-active' : ''}"></div>`;
     }
 
     if (isCurrent) {
-      html += `<div class="omap-node omap-current" title="Você está aqui — Dia ${done + 1}">
+      html += `<div class="omap-node omap-current">
         <div class="omap-current-flame">🔥</div>
         <div class="omap-current-label">Dia ${done + 1}</div>
       </div>`;
     } else if (isMilestone) {
-      html += `<div class="omap-node omap-milestone ${ms.cls} ${isDone ? 'ms-done' : ''}" title="${ms.label} — Dia ${nodeDayEnd}">
+      html += `<div class="omap-node omap-milestone ${ms.cls} ${isDone ? 'ms-done' : ''}" data-ms-cls="${ms.cls}" data-ms-icon="${ms.icon}" data-ms-label="${ms.label}" data-ms-day="Dia ${nodeDayEnd}" data-ms-done="${isDone}">
         <div class="omap-ms-icon">${ms.icon}</div>
         <div class="omap-ms-label">${ms.label}</div>
       </div>`;
     } else {
-      html += `<div class="omap-node omap-day ${isDone ? 'day-done' : 'day-future'}" title="Dia ${nodeDayEnd}">
+      html += `<div class="omap-node omap-day ${isDone ? 'day-done' : 'day-future'}">
         <div class="omap-dot">${isDone ? '✔' : ''}</div>
       </div>`;
     }
   }
   html += '</div>';
+
+  // Attach popup listeners after DOM settles
+  setTimeout(() => {
+    document.querySelectorAll('.omap-node.omap-milestone[data-ms-cls]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        _showMsPopup(el, el.dataset.msCls, el.dataset.msIcon, el.dataset.msLabel, el.dataset.msDay, el.dataset.msDone === 'true');
+      });
+    });
+  }, 0);
+
   return html;
 }
 
