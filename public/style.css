@@ -1171,10 +1171,13 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   filter: drop-shadow(0 4px 16px rgba(255,107,0,0.5));
 }
 
-/* FAB */
-.fab { position: fixed; bottom: 80px; right: 24px; background: linear-gradient(135deg, var(--flame1), var(--ember)); border: none; border-radius: 50px; padding: 10px 20px 10px 10px; color: white; font-weight: 700; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 24px rgba(255,107,0,.5); transition: transform .15s, box-shadow .15s; z-index: 150; }
+/* FAB Nova Meta (fixo canto inferior direito) */
+.fab { position: fixed; bottom: 80px; right: 24px; background: linear-gradient(135deg, var(--flame1), var(--ember)); border: none; border-radius: 50px; padding: 12px 22px; color: white; font-weight: 700; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 24px rgba(255,107,0,.5); transition: transform .15s, box-shadow .15s; z-index: 150; }
 .fab:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,107,0,.6); }
-.fab-mascot { width: 36px; height: 36px; object-fit: contain; animation: mascotFloat 3s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255,200,0,0.6)); }
+/* Ignis no header */
+.fab-header { position: static; bottom: unset; right: unset; padding: 8px 16px 8px 10px; font-size: 13px; box-shadow: 0 2px 12px rgba(255,107,0,.4); }
+.fab-mascot { width: 30px; height: 30px; object-fit: contain; animation: mascotFloat 3s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255,200,0,0.6)); }
+.fab-label { font-size: 13px; font-weight: 700; }
 
 /* Edit header button */
 .detail-header-actions { display: flex; gap: 4px; align-items: flex-start; flex-shrink: 0; }

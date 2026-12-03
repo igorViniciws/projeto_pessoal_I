@@ -2751,7 +2751,6 @@ function openChat() {
   const nav = document.querySelector('.bottom-nav');
   panel.classList.add('open');
   document.getElementById('chatOverlay').classList.add('active');
-  document.getElementById('fabChat').style.display = 'none';
   if (window.innerWidth < 768) {
     nav.style.display = 'none';
     panel.style.bottom = '0';
@@ -2765,7 +2764,6 @@ function closeChat() {
   const nav = document.querySelector('.bottom-nav');
   panel.classList.remove('open');
   document.getElementById('chatOverlay').classList.remove('active');
-  document.getElementById('fabChat').style.display = 'flex';
   nav.style.display = '';
   panel.style.bottom = '';
   panel.style.zIndex = '';
