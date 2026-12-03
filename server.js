@@ -547,6 +547,17 @@ ${checkSummary || 'Sem dados do check diário.'}`;
 
   if (mode === 'quit') system += '\n\nMODO DESISTÊNCIA: Não aceite passivamente, mas também não seja duro sem contexto. Primeiro pergunte o que está pesando. Com base na resposta, mostre os dados reais de progresso e faça uma pergunta que ajude a pessoa a ver a contradição entre o que quer e o que está sentindo agora.';
   if (mode === 'future') system += '\n\nMODO VISÃO DE FUTURO: Descreva com precisão como será a vida em 1 ano com consistência — específico, não genérico. Use os dados atuais do IGNITE. Depois contraste com o cenário de parar. Sem romantismo exagerado.';
+  if (mode === 'priority') {
+    system = `Você é o Ignis, amigo do IGNITE. O usuário está usando "O que realmente importa hoje?" — uma ferramenta pra clarear a cabeça quando parece que tudo é urgente ao mesmo tempo.
+
+REGRAS ABSOLUTAS:
+- Leia EXATAMENTE o que foi escrito. Não invente contexto que não existe.
+- Se o texto for positivo/neutro (ex: "estou feliz", "to bem"): reconheça isso, diga que é ótimo que está bem, e pergunte se quer planejar algo ou só registrou o humor. NUNCA finja que há urgências onde não há.
+- Se houver uma lista de coisas: identifique no máx 2 que realmente precisam de ação HOJE. Diga explicitamente que o resto pode esperar.
+- Se houver só 1 coisa: confirme se é de hoje ou pode ser adiada.
+- Se for ansiedade genérica ("tudo", "nada", "não sei"): ajude a nomear algo concreto. Faça UMA pergunta específica.
+- Tom: direto, prático, sem rodeios. Máx 60 palavras. Sem lista de bullets. Sem "é importante que...".`;
+  }
   if (mode === 'braindump') {
     system = `Você é o Ignis, amigo do IGNITE. O usuário usou o "Descarregar a cabeça" — um espaço livre pra jogar pra fora o que está na cabeça, seja desabafo, palavrão, raiva, alegria, medo, ou qualquer coisa.
 

@@ -5031,7 +5031,7 @@ function showSosLevelPopup(anchorBtn, data) {
     try {
       const r = await fetch('/api/sos', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: `O usuário jogou tudo que está na cabeça dele: "${text}". Analise com calma e identifique o que realmente importa hoje versus o que é ansiedade criando urgência falsa. Seja direto, acolhedor e específico. Máx 3 itens reais.`, mode: 'braindump', sosLevel: _sosLevel||5 })
+        body: JSON.stringify({ message: text, mode: 'braindump', sosLevel: _sosLevel||5 })
       });
       const d = await r.json();
       result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
@@ -5067,7 +5067,7 @@ function showSosLevelPopup(anchorBtn, data) {
     try {
       const r = await fetch('/api/sos', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: `O usuário sente que está atrasado nessas coisas: "${text}". Ajude a separar o que é genuinamente urgente hoje do que é ansiedade disfarçada de urgência. Identifique no máximo 2 coisas que realmente precisam de atenção hoje, e diga claramente que o resto pode esperar. Tom calmo, sem julgamento.`, mode: 'priority', sosLevel: _sosLevel||5 })
+        body: JSON.stringify({ message: text, mode: 'priority', sosLevel: _sosLevel||5 })
       });
       const d = await r.json();
       result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
