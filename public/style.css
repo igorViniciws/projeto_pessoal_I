@@ -1571,6 +1571,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-sos-sec:hover { background: rgba(248,113,113,.2); }
 .btn-sos-secondary { padding: 10px 20px; border-radius: 50px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); color: rgba(255,255,255,.65); font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s; }
 .btn-sos-secondary:hover { background: rgba(255,255,255,.12); }
+.depers-saved-text { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 14px 16px; font-size: 14px; color: rgba(255,255,255,.8); line-height: 1.6; white-space: pre-wrap; margin-bottom: 4px; }
 
 /* Grounding */
 .ground-step { text-align: center; padding: 16px 0 10px; }

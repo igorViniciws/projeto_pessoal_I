@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=175">
+  <link rel="stylesheet" href="style.css?v=176">
 </head>
 <body>
 
@@ -232,11 +232,22 @@
         <button class="sos-card-toggle" data-card="depers">▶</button>
       </div>
       <div class="sos-card-body" id="sosDepersBody" style="display:none">
-        <p class="sos-brain-tip">Escreva fatos sobre quem você é — seu nome, o que você gosta, pessoas que ama, coisas que fazem sentido pra você. Salve e use quando a crise chegar.</p>
-        <textarea class="sos-brain-input" id="depersInput" placeholder="Ex: Meu nome é Igor. Tenho 18 anos. Gosto de programar. Minha família me ama. Eu sou real." rows="5"></textarea>
-        <div class="sos-brain-actions" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn-sos-secondary" id="btnDépersSave">💾 Salvar</button>
-          <button class="btn-sos-action" id="btnDepersHelp">🤝 Me ajuda a lembrar quem sou</button>
+        <!-- Modo visualização -->
+        <div id="depersViewMode">
+          <p class="sos-brain-tip" id="depersEmptyTip">Você ainda não escreveu sobre quem você é. Clique em Editar para começar.</p>
+          <div class="depers-saved-text" id="depers-saved-text" style="display:none"></div>
+          <div class="sos-brain-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn-sos-secondary" id="btnDepersEdit">✏️ Editar</button>
+            <button class="btn-sos-action" id="btnDepersHelp">🤝 Me ajuda a lembrar quem sou</button>
+          </div>
+        </div>
+        <!-- Modo edição -->
+        <div id="depersEditMode" style="display:none">
+          <p class="sos-brain-tip">Escreva fatos sobre quem você é — seu nome, o que você gosta, pessoas que ama, coisas que fazem sentido pra você.</p>
+          <textarea class="sos-brain-input" id="depersInput" placeholder="Ex: Meu nome é Igor. Tenho 18 anos. Gosto de programar. Minha família me ama. Eu sou real." rows="5"></textarea>
+          <div class="sos-brain-actions" style="margin-top:8px">
+            <button class="btn-sos-action" id="btnDépersSave" style="width:100%">💾 Salvar</button>
+          </div>
         </div>
         <div class="sos-brain-result" id="depersResult" style="display:none"></div>
       </div>
@@ -708,7 +719,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=181"></script>
+<script src="app.js?v=182"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

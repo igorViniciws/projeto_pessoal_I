@@ -5214,19 +5214,48 @@ function showSosLevelPopup(anchorBtn, data) {
 
   // ---- Despersonalização ----
   const _DEPERS_KEY = '__ignite_depers_text__';
-  const depersInput = document.getElementById('depersInput');
 
-  // Carrega texto salvo
-  try { const saved = localStorage.getItem(_DEPERS_KEY); if (saved) depersInput.value = saved; } catch(e) {}
+  function _depersRefresh() {
+    let saved = '';
+    try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+    const viewMode  = document.getElementById('depersViewMode');
+    const editMode  = document.getElementById('depersEditMode');
+    const savedDiv  = document.getElementById('depers-saved-text');
+    const emptyTip  = document.getElementById('depersEmptyTip');
+    if (saved) {
+      emptyTip.style.display = 'none';
+      savedDiv.style.display = '';
+      savedDiv.textContent = saved;
+    } else {
+      emptyTip.style.display = '';
+      savedDiv.style.display = 'none';
+    }
+    viewMode.style.display = '';
+    editMode.style.display = 'none';
+  }
+
+  _depersRefresh();
+
+  document.getElementById('btnDepersEdit').addEventListener('click', () => {
+    let saved = '';
+    try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+    document.getElementById('depersInput').value = saved;
+    document.getElementById('depersViewMode').style.display = 'none';
+    document.getElementById('depersEditMode').style.display = '';
+    document.getElementById('depersResult').style.display = 'none';
+  });
 
   document.getElementById('btnDépersSave').addEventListener('click', () => {
-    try { localStorage.setItem(_DEPERS_KEY, depersInput.value.trim()); } catch(e) {}
+    const text = document.getElementById('depersInput').value.trim();
+    try { localStorage.setItem(_DEPERS_KEY, text); } catch(e) {}
+    _depersRefresh();
     showToast('Salvo! Use quando precisar.', 'success');
   });
 
   document.getElementById('btnDepersHelp').addEventListener('click', async () => {
-    const text = depersInput.value.trim();
-    if (!text) { showToast('Escreva algo sobre você primeiro', 'error'); return; }
+    let text = '';
+    try { text = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+    if (!text) { showToast('Escreva e salve algo sobre você primeiro', 'error'); return; }
     const btn = document.getElementById('btnDepersHelp');
     const result = document.getElementById('depersResult');
     btn.disabled = true; btn.textContent = 'Ignis está aqui...';
