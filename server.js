@@ -137,7 +137,10 @@ function checkOfensivaStatus(data) {
   o.lastChecked = today;
 
   // Se a ofensiva começou hoje, não penaliza pelo ontem
-  if (o.startDate === today) return;
+  if ((o.startDate || '').split('T')[0] === today) {
+    o.frozenSince = null; // limpa congelamento indevido
+    return;
+  }
 
   const goals = data.goals || [];
   if (goals.length === 0) return;
