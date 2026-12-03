@@ -4375,10 +4375,10 @@ function openCategoryDetail(name) {
   }
 
   // overlay backdrop — uma vez só, fora de attachEvents para não duplicar
-  overlay.addEventListener('click', e => { if (e.target === overlay) { _cleanupDetailTimer(name); overlay.remove(); } });
+  overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.remove(); } });
 
   function attachEvents() {
-    document.getElementById('cdClose')?.addEventListener('click', () => { _cleanupDetailTimer(name); overlay.remove(); });
+    document.getElementById('cdClose')?.addEventListener('click', () => { overlay.remove(); });
 
     // salva meta ao sair do campo (food/exercise/water — sleep tem handler próprio)
     if (cat.type === 'exercise') {
