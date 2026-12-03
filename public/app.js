@@ -3440,6 +3440,18 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
     });
     if (tab === 'check') renderCheckDaily();
     if (tab === 'sos') initSos();
+    // FAB muda conforme a aba
+    const fab = document.getElementById('btnAdd');
+    if (fab) {
+      if (tab === 'check') {
+        fab.textContent = '+ Check-in';
+        fab._origHandler = fab._origHandler || openModal;
+        fab.onclick = openCategoryPicker;
+      } else {
+        fab.textContent = '+ Nova Meta';
+        fab.onclick = openModal;
+      }
+    }
   });
 });
 
@@ -3903,8 +3915,8 @@ function renderCheckDaily() {
   const pct = totalItems > 0 ? (doneItems / totalItems) * 100 : 0;
   document.getElementById('checkProgressFill').style.width = pct + '%';
 
-  // Add Categorias button
-  if (!document.getElementById('checkEditBtn')) {
+  // Categorias button removido — agora o FAB muda de texto
+  if (false && !document.getElementById('checkEditBtn')) {
     const hdr = document.getElementById('checkHeader');
     if (hdr) {
       const addBtn = document.createElement('button');
@@ -3921,7 +3933,7 @@ function renderCheckDaily() {
   container.innerHTML = '';
 
   if (active.length === 0) {
-    container.innerHTML = `<div style="text-align:center;color:rgba(255,255,255,.25);padding:40px 20px;font-size:14px">Nenhuma categoria adicionada.<br>Toque em + Categorias para começar.</div>`;
+    container.innerHTML = `<div style="text-align:center;color:rgba(255,255,255,.25);padding:40px 20px;font-size:14px">Nenhuma categoria adicionada.<br>Toque em + Check-in para começar.</div>`;
     return;
   }
 
