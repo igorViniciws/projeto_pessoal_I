@@ -617,25 +617,22 @@ function _showMsPopup(el, cls, icon, label, dayLabel, isDone) {
     <div class="omap-ms-popup-day">${dayLabel}${isDone ? ' ✔ Concluído' : ''}</div>
     <div class="omap-ms-popup-desc">${info.desc || ''}</div>
   </div>`;
+  // overlay para fechar clicando fora
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;';
+  document.body.appendChild(overlay);
   document.body.appendChild(popup);
 
-  const rect = el.getBoundingClientRect();
-  const pw = 260;
-  let left = rect.left + rect.width / 2 - pw / 2;
-  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
-  popup.style.left = left + 'px';
-  popup.style.top = (rect.top - 10) + 'px';
-  popup.style.width = pw + 'px';
-  popup.style.transform = 'translateY(-100%) scale(.95)';
-  popup.style.transformOrigin = 'bottom center';
+  popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.92);z-index:9999;opacity:0;transition:opacity .18s,transform .18s;width:min(300px,90vw);';
 
   requestAnimationFrame(() => {
-    popup.classList.add('visible');
-    popup.style.transform = 'translateY(-100%) scale(1)';
+    popup.style.opacity = '1';
+    popup.style.transform = 'translate(-50%,-50%) scale(1)';
   });
 
-  const close = e => { if (!popup.contains(e.target) && e.target !== el) { popup.remove(); document.removeEventListener('click', close); } };
-  setTimeout(() => document.addEventListener('click', close), 10);
+  const closePopup = () => { popup.remove(); overlay.remove(); };
+  overlay.addEventListener('click', closePopup);
+
 }
 
 function buildOfensivaMap(total, done) {
