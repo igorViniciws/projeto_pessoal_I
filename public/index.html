@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=174">
+  <link rel="stylesheet" href="style.css?v=175">
 </head>
 <body>
 
@@ -221,7 +221,26 @@
     </div>
 
 
-    <!-- Ignis SOS -->
+    <!-- Despersonalização -->
+    <div class="sos-card" id="sosCardDepers">
+      <div class="sos-card-header">
+        <span class="sos-card-icon">🪞</span>
+        <div>
+          <div class="sos-card-title">Despersonalização</div>
+          <div class="sos-card-desc">Lembre quem você é quando tudo parece irreal</div>
+        </div>
+        <button class="sos-card-toggle" data-card="depers">▶</button>
+      </div>
+      <div class="sos-card-body" id="sosDepersBody" style="display:none">
+        <p class="sos-brain-tip">Escreva fatos sobre quem você é — seu nome, o que você gosta, pessoas que ama, coisas que fazem sentido pra você. Salve e use quando a crise chegar.</p>
+        <textarea class="sos-brain-input" id="depersInput" placeholder="Ex: Meu nome é Igor. Tenho 18 anos. Gosto de programar. Minha família me ama. Eu sou real." rows="5"></textarea>
+        <div class="sos-brain-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-sos-secondary" id="btnDépersSave">💾 Salvar</button>
+          <button class="btn-sos-action" id="btnDepersHelp">🤝 Me ajuda a lembrar quem sou</button>
+        </div>
+        <div class="sos-brain-result" id="depersResult" style="display:none"></div>
+      </div>
+    </div>
 
   </div>
 
@@ -689,7 +708,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=179"></script>
+<script src="app.js?v=180"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

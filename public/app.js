@@ -4896,7 +4896,7 @@ function showSosLevelPopup(anchorBtn, data) {
     braindump: '🧠 Descarregar a cabeça',
     priority: '🎯 O que realmente importa hoje?'
   };
-  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
+  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody', depers:'sosDepersBody' };
 
   // guarda { parent, nextSibling } para devolver o body ao fechar
   const _bodyOrigin = {};
@@ -5102,7 +5102,39 @@ function showSosLevelPopup(anchorBtn, data) {
     btn.disabled = false; btn.textContent = '🔥 O que realmente precisa de mim hoje?';
   });
 
-  // ---- Min Step ----
+  // ---- Despersonalização ----
+  const _DEPERS_KEY = '__ignite_depers_text__';
+  const depersInput = document.getElementById('depersInput');
+
+  // Carrega texto salvo
+  try { const saved = localStorage.getItem(_DEPERS_KEY); if (saved) depersInput.value = saved; } catch(e) {}
+
+  document.getElementById('btnDépersSave').addEventListener('click', () => {
+    try { localStorage.setItem(_DEPERS_KEY, depersInput.value.trim()); } catch(e) {}
+    showToast('Salvo! Use quando precisar.', 'success');
+  });
+
+  document.getElementById('btnDepersHelp').addEventListener('click', async () => {
+    const text = depersInput.value.trim();
+    if (!text) { showToast('Escreva algo sobre você primeiro', 'error'); return; }
+    const btn = document.getElementById('btnDepersHelp');
+    const result = document.getElementById('depersResult');
+    btn.disabled = true; btn.textContent = 'Ignis está aqui...';
+    result.style.display = 'none';
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: text, mode: 'depers', sosLevel: _sosLevel||5 })
+      });
+      const d = await r.json();
+      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
+      result.style.display = '';
+    } catch(e) {
+      result.innerHTML = `<div class="minstep-card">Você é real. Você está aqui. Respira comigo.</div>`;
+      result.style.display = '';
+    }
+    btn.disabled = false; btn.textContent = '🤝 Me ajuda a lembrar quem sou';
+  });
 }
 
 
