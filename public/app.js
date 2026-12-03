@@ -3916,9 +3916,7 @@ function openCategoryPicker() {
       <span style="font-size:17px;font-weight:800;color:#fff">Adicionar categoria</span>
       <button id="cpClose" style="background:rgba(255,255,255,.08);border:none;color:rgba(255,255,255,.5);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px">✕</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>
-
-    <div style="margin-top:20px;border-top:1px solid rgba(255,255,255,.08);padding-top:18px">
+    <div style="margin-bottom:20px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:18px">
       <div style="font-size:13px;font-weight:700;color:rgba(255,255,255,.5);letter-spacing:.5px;text-transform:uppercase;margin-bottom:14px">Criar nova categoria</div>
       <div style="display:flex;gap:10px;margin-bottom:12px">
         <button id="cpIconBtn" style="width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.12);font-size:24px;cursor:pointer;flex-shrink:0">${newIcon}</button>
@@ -3931,7 +3929,9 @@ function openCategoryPicker() {
         ${CUSTOM_CAT_ICONS.map(i=>`<button class="cp-icon-pick" data-icon="${i}" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);font-size:18px;cursor:pointer;transition:all .15s;display:none">${i}</button>`).join('')}
       </div>
       <button id="cpCreateBtn" style="width:100%;background:linear-gradient(135deg,#ff6b00,#ff9500);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;padding:12px;cursor:pointer;letter-spacing:.3px;box-shadow:0 2px 12px rgba(255,107,0,.4)">+ Criar categoria</button>
-    </div>`;
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px" id="cpList"></div>`;
 
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
