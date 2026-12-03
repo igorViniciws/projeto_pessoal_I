@@ -4177,8 +4177,8 @@ function openCategoryDetail(name) {
             <button class="cat-w-btn" id="cdTimerReset">↻ Reiniciar</button>
           </div>
           <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta (min):</span>
-            <input id="cdGoalInput" type="number" min="1" max="300" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:70px;font-size:13px;">
+            <span style="font-size:12px;color:rgba(255,255,255,.35);">⏱ Meta:</span>
+            <input id="cdGoalInput" type="text" inputmode="numeric" maxlength="5" value="${formatTimeStr(Math.floor(goal/60), goal%60)}" placeholder="MM:SS" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:70px;font-size:13px;text-align:center;">
           </div>
           ${groupSparkline(name, goal*60)}
           ${/leitura/i.test(name) || ['📚','📖','📕','📗','📘'].includes(cat.icon) ? _buildBookListHtml(name) : ''}
@@ -4312,7 +4312,15 @@ function openCategoryDetail(name) {
     document.getElementById('cdClose')?.addEventListener('click', () => { _cleanupDetailTimer(name); overlay.remove(); });
 
     // salva meta ao sair do campo (food/exercise/water — sleep tem handler próprio)
-    if (cat.type !== 'sleep') {
+    if (cat.type === 'exercise') {
+      const goalInp = document.getElementById('cdGoalInput');
+      attachTimeInput(goalInp, (val, isBlur) => {
+        if (!isBlur) return;
+        const { h, m } = parseTimeStr(val);
+        const totalMin = h * 60 + m;
+        if (totalMin > 0) { setGroupMeta(name, { goal: totalMin }); rerender(); renderCheckDaily(); }
+      });
+    } else if (cat.type !== 'sleep') {
       document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
         const v = parseInt(document.getElementById('cdGoalInput')?.value);
         if (v > 0) { setGroupMeta(name, { goal: v }); rerender(); renderCheckDaily(); }
