@@ -4834,9 +4834,9 @@ function initSos() {
         sug.innerHTML = `<span class="sug-icon">🎯</span> Aproveite — veja <strong>O que realmente importa hoje</strong> ou dê o <strong>Próximo passo mínimo</strong>.`;
         sug.className = 'sos-suggestion sug-low';
       } else if (data.tier === 'mid') {
-        sug.innerHTML = `<span class="sug-icon">💪</span> Que tal o <strong>Próximo passo mínimo</strong> ou verificar <strong>O que realmente importa hoje</strong>?`;
+        sug.innerHTML = `<span class="sug-icon">💪</span> Que tal verificar <strong>O que realmente importa hoje</strong>?`;
         sug.className = 'sos-suggestion sug-low';
-        openSosCard('minstep');
+        openSosCard('priority');
       } else if (data.tier === 'bad') {
         sug.innerHTML = `<span class="sug-icon">🧠</span> Sugerimos <strong>Descarregar a cabeça</strong> ou <strong>Casa no mínimo viável</strong>.`;
         sug.className = 'sos-suggestion sug-mid';
@@ -4893,11 +4893,10 @@ function showSosLevelPopup(anchorBtn, data) {
 
   const CARD_TITLES = {
     breath: '🫁 Respiração guiada', ground: '⚓ Ancoragem 5-4-3-2-1',
-    minstep: '👣 Próximo passo mínimo',
     braindump: '🧠 Descarregar a cabeça',
     priority: '🎯 O que realmente importa hoje?'
   };
-  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
+  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
 
   // guarda { parent, nextSibling } para devolver o body ao fechar
   const _bodyOrigin = {};
@@ -5104,31 +5103,9 @@ function showSosLevelPopup(anchorBtn, data) {
   });
 
   // ---- Min Step ----
-  document.getElementById('btnGenMinStep').addEventListener('click', genMinStep);
 }
 
 
-async function genMinStep() {
-  const btn = document.getElementById('btnGenMinStep');
-  const result = document.getElementById('minStepResult');
-  const loading = document.getElementById('minStepLoading');
-  btn.disabled = true;
-  loading.style.display = '';
-  result.innerHTML = '';
-  const goalsCtx = goals.slice(0,5).map(g => g.name).join(', ') || 'nenhuma meta cadastrada';
-  try {
-    const r = await fetch('/api/sos', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ message: `Minhas metas são: ${goalsCtx}. Estou em crise de ansiedade nível ${_sosLevel||5}/10 e preciso de apenas UM passo mínimo de no máximo 2 minutos que eu consiga fazer AGORA mesmo travado. Seja muito específico e simples.`, mode: 'minstep', sosLevel: _sosLevel||5 })
-    });
-    const d = await r.json();
-    result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply || 'Respire por 30 segundos. Só isso.')}</div>`;
-  } catch(e) {
-    result.innerHTML = `<div class="minstep-card">Pegue um copo d'água. Só isso. Um passo de cada vez.</div>`;
-  }
-  loading.style.display = 'none';
-  btn.disabled = false;
-}
 
 // ---- Init ----
 loadGoals();
