@@ -4840,10 +4840,10 @@ function showSosLevelPopup(anchorBtn, data) {
   const CARD_TITLES = {
     breath: '🫁 Respiração guiada', ground: '⚓ Ancoragem 5-4-3-2-1',
     ignis: '🔥 Falar com Ignis', minstep: '👣 Próximo passo mínimo',
-    braindump: '🧠 Descarregar a cabeça', house: '🏠 Casa no mínimo viável',
+    braindump: '🧠 Descarregar a cabeça',
     priority: '🎯 O que realmente importa hoje?'
   };
-  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', ignis:'sosIgnisBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', house:'sosHouseBody', priority:'sosPriorityBody' };
+  const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', ignis:'sosIgnisBody', minstep:'sosMinStepBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody' };
 
   // guarda { parent, nextSibling } para devolver o body ao fechar
   const _bodyOrigin = {};
@@ -5044,17 +5044,6 @@ function showSosLevelPopup(anchorBtn, data) {
     document.getElementById('brainDumpResult').style.display = 'none';
   });
 
-  // ---- Casa no mínimo viável ----
-  document.querySelectorAll('.house-task').forEach(b => {
-    b.addEventListener('click', () => {
-      b.dataset.done = 'true';
-      b.classList.add('house-task-done');
-      b.disabled = true;
-      const all = document.querySelectorAll('.house-task');
-      const allDone = [...all].every(x => x.dataset.done === 'true');
-      if (allDone) document.getElementById('houseDoneMsg').style.display = '';
-    });
-  });
 
   // ---- O que realmente importa hoje ----
   document.getElementById('btnPriorityAsk').addEventListener('click', async () => {

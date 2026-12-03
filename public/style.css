@@ -1627,16 +1627,6 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-sos-sec-plain { background: none; border: 1px solid rgba(255,255,255,.12); color: rgba(255,255,255,.4); font-size: 12px; padding: 8px 16px; border-radius: 50px; cursor: pointer; }
 .sos-brain-result { margin-top: 10px; }
 
-.house-tasks { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
-.house-task {
-  text-align: left; padding: 12px 16px; border-radius: 12px;
-  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
-  color: rgba(255,255,255,.8); font-size: 14px; cursor: pointer;
-  transition: all .2s;
-}
-.house-task:hover:not(:disabled) { background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.3); }
-.house-task-done { background: rgba(74,222,128,.12) !important; border-color: rgba(74,222,128,.3) !important; color: #4ade80 !important; text-decoration: line-through; opacity: .7; }
-.house-done-msg { text-align: center; padding: 16px 0; }
 
 /* Modal sem energia */
 .sos-noenergy-overlay {

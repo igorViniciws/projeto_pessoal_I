@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=165">
+  <link rel="stylesheet" href="style.css?v=166">
 </head>
 <body>
 
@@ -199,32 +199,6 @@
       </div>
     </div>
 
-    <!-- Casa no mínimo viável -->
-    <div class="sos-card" id="sosCardHouse">
-      <div class="sos-card-header">
-        <span class="sos-card-icon">🏠</span>
-        <div>
-          <div class="sos-card-title">Casa no mínimo viável</div>
-          <div class="sos-card-desc">3 a 5 minutos. Só o suficiente para respirar melhor</div>
-        </div>
-        <button class="sos-card-toggle" data-card="house">▶</button>
-      </div>
-      <div class="sos-card-body" id="sosHouseBody" style="display:none">
-        <p class="sos-brain-tip">Não é para arrumar a casa. É para tirar o peso visual de pelo menos um canto.</p>
-        <div class="house-tasks" id="houseTasks">
-          <button class="house-task" data-done="false">🗑 Jogar só o lixo visível fora</button>
-          <button class="house-task" data-done="false">🥤 Recolher copos e louça para a pia</button>
-          <button class="house-task" data-done="false">🛋 Arrumar só o sofá ou a cama</button>
-          <button class="house-task" data-done="false">📦 Empilhar as coisas do chão em um canto</button>
-          <button class="house-task" data-done="false">🪟 Abrir uma janela por 2 minutos</button>
-        </div>
-        <div class="house-done-msg" id="houseDoneMsg" style="display:none">
-          <div style="font-size:32px">✅</div>
-          <div style="font-weight:700;color:#4ade80;margin:4px 0">Feito. Isso importa.</div>
-          <div style="font-size:13px;color:rgba(255,255,255,.5)">Você cuidou do ambiente. Pode descansar agora.</div>
-        </div>
-      </div>
-    </div>
 
     <!-- O que realmente importa hoje -->
     <div class="sos-card" id="sosCardPriority">
@@ -751,7 +725,7 @@
   <div class="ep-grid" id="epGrid"></div>
 </div>
 
-<script src="app.js?v=172"></script>
+<script src="app.js?v=173"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
