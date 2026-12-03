@@ -706,12 +706,12 @@ function renderCard(goal) {
       <div class="card-chart-wrap">
         ${miniHeatmap28(goal.checkIns)}
       </div>
-      ${subChips(goal.subcategories)}
+      ${hasSubs > 1 ? subChips(goal.subcategories) : ''}
       ${deadlineHTML(goal.deadline)}
       <div class="card-footer-row">
-        ${hasSubs
+        ${hasSubs > 1
           ? `<button class="btn-quick-checkin btn-checkin-subs" data-id="${goal.id}" disabled>
-               📓 Marque as ${hasSubs} subcategoria${hasSubs>1?'s':''}
+               📓 Marque as ${hasSubs} subcategorias
              </button>`
           : `<button class="btn-quick-checkin" data-id="${goal.id}" ${doneToday?'disabled':''}>
                ${doneToday ? '✓ Feito hoje!' : '🔥 Feito'}
