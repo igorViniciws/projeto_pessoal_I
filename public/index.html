@@ -385,15 +385,13 @@
 
       <!-- Progresso por prazo -->
       <div class="dc-block">
-        <span class="dc-label">📅 Progresso por prazo</span>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="dc-label">📅 Progresso por prazo</span>
+          <button class="btn-share-goal" id="btnShareGoal" title="Compartilhar progresso">📤 Compartilhar</button>
+        </div>
         <div id="dcHeatmap28" style="margin-top:8px"></div>
       </div>
       <canvas id="chartWeekly" style="display:none"></canvas>
-
-      <!-- Compartilhar -->
-      <div style="display:flex;justify-content:flex-end;padding:0 20px 10px">
-        <button class="btn-share-goal" id="btnShareGoal" title="Compartilhar progresso">📤 Compartilhar</button>
-      </div>
       <div id="heatmap365" style="display:none"></div>
       <span id="heatmapLabel" style="display:none"></span>
 
