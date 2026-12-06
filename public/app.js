@@ -5543,16 +5543,6 @@ function showSosLevelPopup(anchorBtn, data) {
   });
 
 
-  // ---- O que realmente importa hoje ----
-  document.getElementById('btnPriorityAsk').addEventListener('click', async () => {
-    const text = document.getElementById('priorityInput').value.trim();
-    if (!text) { showToast('Descreva o que parece urgente', 'error'); return; }
-    await fetchSosStream('priority', text,
-      document.getElementById('priorityResult'),
-      document.getElementById('btnPriorityAsk'),
-      '🔥 O que realmente precisa de mim hoje?');
-  });
-
   // ---- Despersonalização ----
   let _depersHistory = [];
 
