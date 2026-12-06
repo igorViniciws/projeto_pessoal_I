@@ -173,7 +173,8 @@ function checkOfensivaStatus(data) {
   if (o.lastChecked === today) return;
   o.lastChecked = today;
 
-  if ((o.startDate || '').split('T')[0] === today) {
+  const startDay = (o.startDate || '').split('T')[0];
+  if (startDay === today) {
     o.frozenSince = null;
     return;
   }
@@ -184,6 +185,12 @@ function checkOfensivaStatus(data) {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const yday = yesterday.toISOString().split('T')[0];
+
+  // Não penaliza o próprio dia de início da ofensiva
+  if (yday === startDay) {
+    o.frozenSince = null;
+    return;
+  }
 
   // Condição 1: check-in diário (alimentação, sono...) — salvo pelo cliente via /api/ofensiva/daily
   const dailyLog = data.dailyLog || {};
