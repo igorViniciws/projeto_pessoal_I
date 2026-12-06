@@ -818,12 +818,19 @@ async function loadGoals() {
 }
 
 let _groupTimersRestored = false;
+function goalSortKey(g) {
+  // Prioriza startDate, depois deadline, depois createdAt
+  const start = g.startDate || (g.deadline && !g.deadline.startsWith('freq:') ? g.deadline : null) || g.createdAt || '9999';
+  return start;
+}
+
 function renderGoals() {
   const grid = document.getElementById('goalsGrid');
   const empty = document.getElementById('emptyState');
   if (goals.length === 0) { empty.style.display = 'block'; grid.innerHTML = ''; return; }
   empty.style.display = 'none';
-  grid.innerHTML = goals.map(renderCard).join('');
+  const sorted = [...goals].sort((a, b) => goalSortKey(a).localeCompare(goalSortKey(b)));
+  grid.innerHTML = sorted.map(renderCard).join('');
   bindCardEvents();
   restoreTimers();
   if (!_groupTimersRestored) { _groupTimersRestored = true; restoreGroupTimers(); }
