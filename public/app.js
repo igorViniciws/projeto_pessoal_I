@@ -5410,24 +5410,54 @@ function showSosLevelPopup(anchorBtn, data) {
       GROUND_STEPS.map((_, i) => `<span class="ground-dot${i < _groundStepIdx ? ' done' : i === _groundStepIdx ? ' active' : ''}"></span>`).join('');
   }
 
+  async function fetchSosStream(mode, text, resultEl, btnEl, btnLabel) {
+    btnEl.disabled = true; btnEl.textContent = 'Ignis está pensando...';
+    resultEl.style.display = 'none';
+    resultEl.innerHTML = '';
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: text, mode, sosLevel: _sosLevel||5 })
+      });
+      if (!r.ok || !r.body) throw new Error('no stream');
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', full = '';
+      resultEl.innerHTML = '<div class="minstep-card sos-stream-out"></div>';
+      resultEl.style.display = '';
+      const out = resultEl.querySelector('.sos-stream-out');
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === '[DONE]') continue;
+          try {
+            const ch = JSON.parse(raw);
+            if (ch.text) { full += ch.text; out.innerHTML = formatMsg(full); }
+            if (ch.error) { out.innerHTML = formatMsg(ch.error); }
+          } catch {}
+        }
+      }
+    } catch(e) {
+      resultEl.innerHTML = `<div class="minstep-card">Foque em uma coisa só. O resto pode esperar.</div>`;
+      resultEl.style.display = '';
+    }
+    btnEl.disabled = false; btnEl.textContent = btnLabel;
+  }
+
   // ---- Brain Dump ----
   document.getElementById('btnBrainDumpAsk').addEventListener('click', async () => {
     const text = document.getElementById('brainDumpInput').value.trim();
     if (!text) { showToast('Escreva algo primeiro', 'error'); return; }
-    const btn = document.getElementById('btnBrainDumpAsk');
-    const result = document.getElementById('brainDumpResult');
-    btn.disabled = true; btn.textContent = 'Analisando...';
-    result.style.display = 'none';
-    try {
-      const r = await fetch('/api/sos', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: text, mode: 'braindump', sosLevel: _sosLevel||5 })
-      });
-      const d = await r.json();
-      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
-      result.style.display = '';
-    } catch(e) { result.innerHTML = `<div class="minstep-card">Foque em uma coisa só. O resto pode esperar.</div>`; result.style.display = ''; }
-    btn.disabled = false; btn.textContent = '✨ O Ignis analisa o que realmente importa hoje';
+    await fetchSosStream('braindump', text,
+      document.getElementById('brainDumpResult'),
+      document.getElementById('btnBrainDumpAsk'),
+      '✨ O Ignis analisa o que realmente importa hoje');
   });
   document.getElementById('btnBrainDumpClear').addEventListener('click', () => {
     document.getElementById('brainDumpInput').value = '';
@@ -5439,20 +5469,10 @@ function showSosLevelPopup(anchorBtn, data) {
   document.getElementById('btnPriorityAsk').addEventListener('click', async () => {
     const text = document.getElementById('priorityInput').value.trim();
     if (!text) { showToast('Descreva o que parece urgente', 'error'); return; }
-    const btn = document.getElementById('btnPriorityAsk');
-    const result = document.getElementById('priorityResult');
-    btn.disabled = true; btn.textContent = 'Analisando...';
-    result.style.display = 'none';
-    try {
-      const r = await fetch('/api/sos', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: text, mode: 'priority', sosLevel: _sosLevel||5 })
-      });
-      const d = await r.json();
-      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
-      result.style.display = '';
-    } catch(e) { result.innerHTML = `<div class="minstep-card">Uma coisa de cada vez. Qual é a mais importante agora?</div>`; result.style.display = ''; }
-    btn.disabled = false; btn.textContent = '🔥 O que realmente precisa de mim hoje?';
+    await fetchSosStream('priority', text,
+      document.getElementById('priorityResult'),
+      document.getElementById('btnPriorityAsk'),
+      '🔥 O que realmente precisa de mim hoje?');
   });
 
   // ---- Despersonalização ----
@@ -5499,23 +5519,10 @@ function showSosLevelPopup(anchorBtn, data) {
     let text = '';
     try { text = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
     if (!text) { showToast('Escreva e salve algo sobre você primeiro', 'error'); return; }
-    const btn = document.getElementById('btnDepersHelp');
-    const result = document.getElementById('depersResult');
-    btn.disabled = true; btn.textContent = 'Ignis está aqui...';
-    result.style.display = 'none';
-    try {
-      const r = await fetch('/api/sos', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: text, mode: 'depers', sosLevel: _sosLevel||5 })
-      });
-      const d = await r.json();
-      result.innerHTML = `<div class="minstep-card">${formatMsg(d.reply)}</div>`;
-      result.style.display = '';
-    } catch(e) {
-      result.innerHTML = `<div class="minstep-card">Você é real. Você está aqui. Respira comigo.</div>`;
-      result.style.display = '';
-    }
-    btn.disabled = false; btn.textContent = '🤝 Me ajuda a lembrar quem sou';
+    await fetchSosStream('depers', text,
+      document.getElementById('depersResult'),
+      document.getElementById('btnDepersHelp'),
+      '🤝 Me ajuda a lembrar quem sou');
   });
 }
 
