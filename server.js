@@ -804,8 +804,9 @@ let _lastPhrase = '';
 
 // ---- SOS endpoint (SSE streaming) ----
 app.post('/api/sos', async (req, res) => {
-  const { message, mode, sosLevel } = req.body;
+  const { message, mode, sosLevel, chatHistory } = req.body;
   const lvl = sosLevel || 5;
+  const history = (chatHistory || []).slice(-10);
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -876,7 +877,7 @@ Varie sempre. Nunca repita grounding 5-4-3-2-1 com lista de itens. Retorne APENA
         model: 'openai/gpt-oss-120b',
         max_tokens: mode === 'braindump' ? 1200 : 500,
         stream: true,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: message }]
+        messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: message }]
       })
     });
     if (!groqRes.ok) {

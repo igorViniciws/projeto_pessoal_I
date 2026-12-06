@@ -5451,17 +5451,83 @@ function showSosLevelPopup(anchorBtn, data) {
   }
 
   // ---- Brain Dump ----
+  let _brainDumpHistory = [];
+
+  async function brainDumpSend(userText) {
+    _brainDumpHistory.push({ role: 'user', content: userText });
+    const resultEl = document.getElementById('brainDumpResult');
+    const btnEl = document.getElementById('btnBrainDumpAsk');
+    const replyRow = document.getElementById('brainDumpReplyRow');
+    replyRow.style.display = 'none';
+    btnEl.disabled = true; btnEl.textContent = 'Ignis está pensando...';
+    resultEl.style.display = 'none';
+    resultEl.innerHTML = '';
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: userText, mode: 'braindump', sosLevel: _sosLevel||5, chatHistory: _brainDumpHistory.slice(-10) })
+      });
+      if (!r.ok || !r.body) throw new Error('no stream');
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', full = '';
+      resultEl.innerHTML = '<div class="minstep-card sos-stream-out"></div>';
+      resultEl.style.display = '';
+      const out = resultEl.querySelector('.sos-stream-out');
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === '[DONE]') continue;
+          try {
+            const ch = JSON.parse(raw);
+            if (ch.text) { full += ch.text; out.innerHTML = formatMsg(full); }
+            if (ch.error) out.innerHTML = formatMsg(ch.error);
+          } catch {}
+        }
+      }
+      _brainDumpHistory.push({ role: 'assistant', content: full });
+      replyRow.style.display = '';
+      document.getElementById('brainDumpReplyInput').value = '';
+      document.getElementById('brainDumpReplyInput').focus();
+    } catch(e) {
+      resultEl.innerHTML = `<div class="minstep-card">Foque em uma coisa só. O resto pode esperar.</div>`;
+      resultEl.style.display = '';
+    }
+    btnEl.disabled = false; btnEl.textContent = '✨ O Ignis analisa o que realmente importa hoje';
+  }
+
   document.getElementById('btnBrainDumpAsk').addEventListener('click', async () => {
     const text = document.getElementById('brainDumpInput').value.trim();
     if (!text) { showToast('Escreva algo primeiro', 'error'); return; }
-    await fetchSosStream('braindump', text,
-      document.getElementById('brainDumpResult'),
-      document.getElementById('btnBrainDumpAsk'),
-      '✨ O Ignis analisa o que realmente importa hoje');
+    _brainDumpHistory = [];
+    await brainDumpSend(text);
   });
+
+  document.getElementById('btnBrainDumpReply').addEventListener('click', async () => {
+    const text = document.getElementById('brainDumpReplyInput').value.trim();
+    if (!text) return;
+    await brainDumpSend(text);
+  });
+
+  document.getElementById('brainDumpReplyInput').addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const text = document.getElementById('brainDumpReplyInput').value.trim();
+      if (text) await brainDumpSend(text);
+    }
+  });
+
   document.getElementById('btnBrainDumpClear').addEventListener('click', () => {
     document.getElementById('brainDumpInput').value = '';
     document.getElementById('brainDumpResult').style.display = 'none';
+    document.getElementById('brainDumpReplyRow').style.display = 'none';
+    _brainDumpHistory = [];
   });
 
 
