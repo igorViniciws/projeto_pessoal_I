@@ -1012,6 +1012,7 @@ function populateDetail(goal) {
 
   if (hasSubs2) {
     // Bloqueia edição manual e mostra prazo calculado das subcategorias
+    const _fb = document.getElementById('detailFreqBadge'); if (_fb) _fb.style.display = 'none';
     if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = 'none';
     const subDeadlines = subs.map(s => s.deadline).filter(Boolean).sort();
@@ -1035,6 +1036,17 @@ function populateDetail(goal) {
     if (detailPrazoAuto) detailPrazoAuto.style.display = 'none';
     // Determine which freq tab is active
     const dl = goal.deadline || '';
+    // Show freq badge
+    const freqBadgeEl = document.getElementById('detailFreqBadge');
+    if (freqBadgeEl) {
+      const lbl = freqLabel(dl);
+      if (lbl) {
+        freqBadgeEl.textContent = lbl;
+        freqBadgeEl.style.display = '';
+      } else {
+        freqBadgeEl.style.display = 'none';
+      }
+    }
     let activeFreq = 'diario';
     if (dl.startsWith('freq:weekly')) activeFreq = 'semanal';
     else if (dl.startsWith('freq:monthly')) activeFreq = 'mensal';
@@ -1727,11 +1739,13 @@ function renderSubs(goal) {
       <button class="btn-sub-checkin" data-subid="${s.id}" ${done||inactive?'disabled':''}>
         ${inactive ? '⏳ Aguardando início' : done ? '✓ Feito hoje!' : '🔥 Feito'}
       </button>
+      ${done ? `<button class="btn-sub-undo" data-subid="${s.id}">↩ Desfazer</button>` : ''}
     </div>`;
   }).join('');
 
   // Sub check-in events
   grid.querySelectorAll('.btn-sub-checkin:not(:disabled)').forEach(b => b.addEventListener('click', () => subCheckin(goal.id, b.dataset.subid)));
+  grid.querySelectorAll('.btn-sub-undo').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); undoSubCheckin(goal.id, b.dataset.subid); }));
   grid.querySelectorAll('.sub-card-edit').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); editSub(goal.id, b.dataset.subid); }));
   grid.querySelectorAll('.sub-card-del').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteSub(goal.id, b.dataset.subid); }));
   grid.querySelectorAll('.sub-timer-btn').forEach(b => b.addEventListener('click', e => {
@@ -1877,6 +1891,21 @@ async function subCheckin(goalId, subId) {
     }
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
     _reportOfensivaDaily();
+  } else { showToast(d.error, 'error'); }
+}
+
+async function undoSubCheckin(goalId, subId) {
+  const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}/checkin`, { method: 'DELETE' });
+  const d = await r.json();
+  if (r.ok) {
+    const gr = await fetch(`/api/goals/${goalId}`);
+    const goal = await gr.json();
+    currentDetailGoal = goal;
+    const idx = goals.findIndex(g => g.id === goalId);
+    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+    populateDetail(goal);
+    loadStats();
+    showToast('Check-in desfeito.', 'success');
   } else { showToast(d.error, 'error'); }
 }
 
@@ -2791,9 +2820,10 @@ function getFrequencyDeadline() {
 function freqLabel(deadline) {
   if (!deadline) return '';
   if (deadline === 'freq:daily') return '🔁 Diário';
-  if (deadline.startsWith('freq:weekly:')) {
+  if (deadline.startsWith('freq:weekly')) {
     const dayNames = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-    const days = deadline.replace('freq:weekly:','').split(',').map(d => dayNames[+d]).join(', ');
+    const dayPart = deadline.replace('freq:weekly:','').replace('freq:weekly','');
+    const days = dayPart ? dayPart.split(',').map(d => dayNames[+d]).join(', ') : 'Seg, Ter, Qua, Qui, Sex';
     return `🔁 Semanal: ${days}`;
   }
   if (deadline.startsWith('freq:monthly:')) return `🔁 Mensal: dia ${deadline.replace('freq:monthly:','')}`;
@@ -3424,6 +3454,9 @@ async function saveGoalDeadline(dl) {
     if (idx >= 0) goals[idx] = goal;
     renderHeatmap365(goal.checkIns, goal.notes || {}, goal.createdAt, goal.deadline);
     const label = dl ? (dl.startsWith('freq:') ? freqLabel(dl) : `Prazo: ${formatCalDate(dl)}`) : 'Prazo removido.';
+    // Update freq badge
+    const freqBadgeEl = document.getElementById('detailFreqBadge');
+    if (freqBadgeEl) { const lbl = freqLabel(dl||''); freqBadgeEl.textContent = lbl; freqBadgeEl.style.display = lbl ? '' : 'none'; }
     showToast(label, 'success');
   }
 }

@@ -458,6 +458,33 @@ app.delete('/api/today/checkins', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+app.delete('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
+  try {
+    const goal = await getGoal(req.params.id);
+    if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
+    const sub = (goal.subcategories || []).find(s => s.id === req.params.subId);
+    if (!sub) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
+    const today = new Date().toISOString().split('T')[0];
+    if (!(sub.checkIns || []).includes(today)) return res.status(400).json({ error: 'Nenhum check-in hoje para remover.' });
+    sub.checkIns = sub.checkIns.filter(d => d !== today);
+    sub.checkedInToday = false;
+    // Recalculate streak
+    sub.streak = 0;
+    if (sub.checkIns.length > 0) {
+      let streak = 0;
+      let d = new Date(today);
+      while (true) {
+        const ds = d.toISOString().split('T')[0];
+        if (sub.checkIns.includes(ds)) { streak++; d.setDate(d.getDate() - 1); }
+        else break;
+      }
+      sub.streak = streak;
+    }
+    await saveGoal(goal);
+    res.json({ ok: true, sub });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
   try {
     const goal = await getGoal(req.params.id);
