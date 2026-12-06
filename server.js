@@ -129,44 +129,99 @@ function ofensivaDaysLeft(o) {
   return Math.max(0, o.days - elapsed);
 }
 
+// Verifica se uma frequência (freq:daily / freq:weekly:1,3 / freq:monthly:15) era devida em 'dateStr'
+function freqDueOn(freq, dateStr) {
+  if (!freq || freq === 'freq:daily') return true;
+  const d = new Date(dateStr + 'T12:00:00');
+  if (freq.startsWith('freq:weekly:')) {
+    const days = freq.replace('freq:weekly:', '').split(',').map(Number);
+    return days.includes(d.getDay());
+  }
+  if (freq.startsWith('freq:weekly')) return true; // sem dias = todos os dias úteis, considera diário
+  if (freq.startsWith('freq:monthly:')) {
+    const day = Number(freq.split(':')[2] || 1);
+    return d.getDate() === day;
+  }
+  return true;
+}
+
+// Retorna true se goal/sub tinha obrigação em 'dateStr' e cumpriu
+function goalDueAndDone(g, dateStr) {
+  // se tem subcategorias, verifica sub a sub
+  const subs = g.subcategories || [];
+  if (subs.length > 0) {
+    const dueSubs = subs.filter(s => {
+      const sdNorm = s.startDate ? s.startDate.split('T')[0] : null;
+      if (sdNorm && sdNorm > dateStr) return false; // ainda não começou
+      const dl = s.deadline ? s.deadline.split('T')[0] : null;
+      if (dl && dl < dateStr) return false; // prazo passou
+      return freqDueOn(s.frequency || 'freq:daily', dateStr);
+    });
+    if (dueSubs.length === 0) return true; // nenhuma sub devida = ok
+    return dueSubs.some(s => (s.checkIns || []).includes(dateStr));
+  }
+  // goal sem subcategorias
+  const freq = g.deadline && g.deadline.startsWith('freq:') ? g.deadline : 'freq:daily';
+  if (!freqDueOn(freq, dateStr)) return true; // não era devida
+  return (g.checkIns || []).includes(dateStr);
+}
+
 function checkOfensivaStatus(data) {
   const o = data.ofensiva;
   if (!o || !o.active) return;
   const today = new Date().toISOString().split('T')[0];
-  if (o.lastChecked === today) return; // já verificou hoje
+  if (o.lastChecked === today) return;
   o.lastChecked = today;
 
-  // Se a ofensiva começou hoje, não penaliza pelo ontem
   if ((o.startDate || '').split('T')[0] === today) {
-    o.frozenSince = null; // limpa congelamento indevido
+    o.frozenSince = null;
     return;
   }
 
   const goals = data.goals || [];
   if (goals.length === 0) return;
 
-  // Verifica se TODOS os cards foram feitos ontem
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const yday = yesterday.toISOString().split('T')[0];
 
-  const allDoneYesterday = goals.every(g => (g.checkIns || []).some(d => d.startsWith(yday)));
+  // Condição 1: check-in diário (alimentação, sono...) — salvo pelo cliente via /api/ofensiva/daily
+  const dailyLog = data.dailyLog || {};
+  const dailyDoneYday = dailyLog[yday]?.dailyDone !== false; // se não reportado ainda, não penaliza
 
-  if (allDoneYesterday) {
-    // Dia cumprido — limpa congelamento
+  // Condição 2: pelo menos 1 categoria/subcategoria devida e feita ontem
+  const dueGoals = goals.filter(g => {
+    const subs = g.subcategories || [];
+    if (subs.length > 0) {
+      return subs.some(s => {
+        const sdNorm = s.startDate ? s.startDate.split('T')[0] : null;
+        if (sdNorm && sdNorm > yday) return false;
+        const dl = s.deadline ? s.deadline.split('T')[0] : null;
+        if (dl && dl < yday) return false;
+        return freqDueOn(s.frequency || 'freq:daily', yday);
+      });
+    }
+    const freq = g.deadline && g.deadline.startsWith('freq:') ? g.deadline : 'freq:daily';
+    return freqDueOn(freq, yday);
+  });
+
+  const hasGoalCheckinYday = dueGoals.length === 0 || dueGoals.some(g => goalDueAndDone(g, yday));
+
+  const dayOk = dailyDoneYday && hasGoalCheckinYday;
+
+  if (dayOk) {
     o.frozenSince = null;
   } else {
-    // Não cumpriu ontem
     if (!o.frozenSince) {
-      // Primeiro dia perdido — congela (1 dia de graça)
       o.frozenSince = yday;
     } else {
-      // Já estava congelado — quebra a ofensiva
       const frozenDays = Math.floor((new Date(today) - new Date(o.frozenSince)) / 86400000);
       if (frozenDays >= 1) {
         o.active = false;
         o.brokenAt = today;
-        o.brokenReason = 'Não completou todos os cards por 2 dias seguidos';
+        o.brokenReason = !dailyDoneYday
+          ? 'Não completou o check-in diário'
+          : 'Não fez nenhuma categoria/subcategoria devida';
       }
     }
   }
@@ -426,13 +481,30 @@ app.get('/api/ofensiva', async (req, res) => {
     const goals = await getGoals();
     let o = await getConfig('ofensiva');
     if (o) {
-      const fakeData = { goals, ofensiva: o };
+      const dailyLog = await getConfig('ofensivaDailyLog') || {};
+      const fakeData = { goals, ofensiva: o, dailyLog };
       checkOfensivaStatus(fakeData);
       o = fakeData.ofensiva;
       await setConfig('ofensiva', o);
     }
     const frozen = o?.active && !!o.frozenSince;
     res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o), frozen });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// Recebe relatório diário do cliente (check diário + se fez pelo menos 1 categoria)
+app.post('/api/ofensiva/daily', async (req, res) => {
+  try {
+    const { date, dailyDone, hasGoalCheckin } = req.body;
+    if (!date) return res.status(400).json({ error: 'date obrigatório' });
+    const log = await getConfig('ofensivaDailyLog') || {};
+    log[date] = { dailyDone: !!dailyDone, hasGoalCheckin: !!hasGoalCheckin, updatedAt: new Date().toISOString() };
+    // Mantém apenas os últimos 60 dias
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 60);
+    const cutoffStr = cutoff.toISOString().split('T')[0];
+    Object.keys(log).forEach(k => { if (k < cutoffStr) delete log[k]; });
+    await setConfig('ofensivaDailyLog', log);
+    res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 

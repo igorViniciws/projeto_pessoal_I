@@ -920,6 +920,34 @@ async function loadStats() {
   } catch(e) {}
 }
 
+// ---- Ofensiva: reporta estado do dia ao servidor ----
+async function _reportOfensivaDaily() {
+  try {
+    const todayStr = today();
+
+    // Check diário: verifica se todos os itens ativos foram concluídos
+    const items = loadCheckItems();
+    const data = loadCheckData();
+    const dailyDone = items.length > 0 && items.every(item => {
+      const val = data[item.id] || 0;
+      return item.type === 'water' ? val >= (item.goal || 2500) : !!val;
+    });
+
+    // Pelo menos 1 categoria/subcategoria devida e feita hoje
+    const hasGoalCheckin = goals.some(g => {
+      const subs = g.subcategories || [];
+      if (subs.length > 0) return subs.some(s => s.checkedInToday);
+      return g.checkedInToday;
+    });
+
+    await fetch('/api/ofensiva/daily', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: todayStr, dailyDone, hasGoalCheckin })
+    });
+  } catch(e) {}
+}
+
 // ---- Quick check-in (from card) ----
 async function quickCheckin(id) {
   const r = await fetch(`/api/goals/${id}/checkin`, { method:'POST' });
@@ -928,6 +956,7 @@ async function quickCheckin(id) {
     const g = goals.find(g => g.id === id);
     if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
     renderGoals(); loadStats();
+    _reportOfensivaDaily();
     const rate = g ? completionRate(g.checkIns, 30) : 0;
     const ctx = g ? { title: g.title, why: g.why, streak: d.streak, rate30: rate, longestStreak: d.longestStreak } : null;
     showCelebration(d.streak, false, id, today(), ctx);
@@ -1831,6 +1860,7 @@ async function subCheckin(goalId, subId) {
       showCelebration(d.streak, false, goalId, today(), goalCtx);
     }
     if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
+    _reportOfensivaDaily();
   } else { showToast(d.error, 'error'); }
 }
 
@@ -3607,6 +3637,7 @@ function loadCheckData() {
 }
 function saveCheckData(data) {
   localStorage.setItem(checkKey(), JSON.stringify(data));
+  _reportOfensivaDaily();
 }
 
 // ---- Group meta (type + goal per group) ----
