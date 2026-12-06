@@ -1547,17 +1547,21 @@ function openTimer(goalId, subId, label, anchorEl) {
 
   attachEvents();
 
-  // Fecha ao clicar fora
+  // Fecha ao clicar/tocar fora
   setTimeout(() => {
     function outsideClick(e) {
-      if (!popup.isConnected) return;
-      if (!popup.contains(e.target) && e.target !== anchorEl) {
+      if (!popup.isConnected) { document.removeEventListener('click', outsideClick, true); document.removeEventListener('touchend', outsideClick, true); return; }
+      const path = e.composedPath ? e.composedPath() : [];
+      const inside = popup.contains(e.target) || path.some(el => el === popup) || e.target === anchorEl || path.some(el => el === anchorEl);
+      if (!inside) {
         popup.remove();
         document.removeEventListener('click', outsideClick, true);
+        document.removeEventListener('touchend', outsideClick, true);
       }
     }
     document.addEventListener('click', outsideClick, true);
-  }, 100);
+    document.addEventListener('touchend', outsideClick, true);
+  }, 400);
 }
 
 function startTimer(key, goalId, subId, label, seconds, restored = false) {
