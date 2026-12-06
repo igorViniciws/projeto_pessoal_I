@@ -1240,8 +1240,9 @@ function renderHeatmap365(checkIns, notes, createdAt, deadline) {
 
   // Grid
   let gridHtml = '<div class="hm365-grid">';
-  weeks.forEach(week => {
-    gridHtml += '<div class="hm365-col">';
+  weeks.forEach((week, wi) => {
+    const delay = (wi * 0.008).toFixed(3);
+    gridHtml += `<div class="hm365-col" style="animation-delay:${delay}s">`;
     week.forEach(day => {
       const ds = day.toISOString().split('T')[0];
       const isFuture = ds > todayStr;
@@ -1852,8 +1853,9 @@ function renderSubHeatmap(sub) {
   });
   monthHtml += '</div>';
   let gridHtml = '<div class="hm365-grid">';
-  weeks.forEach(week => {
-    gridHtml += '<div class="hm365-col">';
+  weeks.forEach((week, wi) => {
+    const delay = (wi * 0.008).toFixed(3);
+    gridHtml += `<div class="hm365-col" style="animation-delay:${delay}s">`;
     week.forEach(day => {
       const ds = day.toISOString().split('T')[0];
       const isFuture = ds > todayStr;
@@ -5576,7 +5578,7 @@ async function renderDashboard() {
       </div>
       <!-- mini bar chart 30 dias -->
       <div class="dash-mini-bars">
-        ${bars.map((v,i) => `<div class="dash-mini-bar${v?' done':''}" title="${last30[i]}"></div>`).join('')}
+        ${bars.map((v,i) => `<div class="dash-mini-bar${v?' done':''}" style="animation-delay:${(i*0.01).toFixed(2)}s" title="${last30[i]}"></div>`).join('')}
       </div>
       ${subs.length ? `
       <div class="dash-subs">
