@@ -1699,7 +1699,11 @@ function showTimerDone(label) {
 function renderSubs(goal) {
   const grid = document.getElementById('subGrid');
   const empty = document.getElementById('subEmpty');
-  const subs = goal.subcategories || [];
+  const subs = [...(goal.subcategories || [])].sort((a, b) => {
+    const ka = a.startDate || (a.deadline && !a.deadline.startsWith('freq:') ? a.deadline : null) || a.createdAt || '9999';
+    const kb = b.startDate || (b.deadline && !b.deadline.startsWith('freq:') ? b.deadline : null) || b.createdAt || '9999';
+    return ka.localeCompare(kb);
+  });
   if (subs.length === 0) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
   grid.innerHTML = subs.map(s => {
