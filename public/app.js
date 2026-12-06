@@ -5462,6 +5462,14 @@ function showSosLevelPopup(anchorBtn, data) {
     inputEl.disabled = true;
     inputEl.value = '';
     inputEl.style.height = '';
+
+    // user bubble
+    const userBubble = document.createElement('div');
+    userBubble.className = 'sos-bubble-user';
+    userBubble.textContent = userText;
+    resultEl.appendChild(userBubble);
+    resultEl.style.display = '';
+
     try {
       const r = await fetch('/api/sos', {
         method: 'POST', headers: {'Content-Type':'application/json'},
@@ -5472,7 +5480,7 @@ function showSosLevelPopup(anchorBtn, data) {
       const dec = new TextDecoder();
       let buf = '', full = '';
       const msgEl = document.createElement('div');
-      msgEl.className = 'minstep-card sos-stream-out';
+      msgEl.className = 'minstep-card sos-stream-out sos-bubble-ignis';
       resultEl.appendChild(msgEl);
       resultEl.style.display = '';
       while (true) {
