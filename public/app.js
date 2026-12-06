@@ -5544,9 +5544,52 @@ function showSosLevelPopup(anchorBtn, data) {
 
 
   // ---- Despersonalização ----
+  const _DEPERS_KEY = '__ignite_depers_profile__';
   let _depersHistory = [];
 
+  function _depersProfileRefresh() {
+    let saved = '';
+    try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+    document.getElementById('depersProfileEmpty').style.display = saved ? 'none' : '';
+    const textEl = document.getElementById('depersProfileText');
+    textEl.style.display = saved ? '' : 'none';
+    textEl.textContent = saved;
+    document.getElementById('depersProfileEditArea').style.display = 'none';
+    document.getElementById('depersProfileView').style.display = '';
+    document.getElementById('btnDepersProfileEdit').textContent = '✏️ Editar';
+  }
+
+  _depersProfileRefresh();
+
+  document.getElementById('btnDepersProfileEdit').addEventListener('click', () => {
+    const editArea = document.getElementById('depersProfileEditArea');
+    const isEditing = editArea.style.display !== 'none';
+    if (isEditing) {
+      _depersProfileRefresh();
+    } else {
+      let saved = '';
+      try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+      document.getElementById('depersProfileInput').value = saved;
+      editArea.style.display = '';
+      document.getElementById('depersProfileView').style.display = 'none';
+      document.getElementById('btnDepersProfileEdit').textContent = '✕ Cancelar';
+    }
+  });
+
+  document.getElementById('btnDepersProfileSave').addEventListener('click', () => {
+    const text = document.getElementById('depersProfileInput').value.trim();
+    try { localStorage.setItem(_DEPERS_KEY, text); } catch(e) {}
+    _depersProfileRefresh();
+    showToast('Perfil salvo!', 'success');
+  });
+
   async function depersSend(userText) {
+    let profile = '';
+    try { profile = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
+    const fullMessage = profile
+      ? `PERFIL DO USUÁRIO (use esses fatos para reconectá-lo à sua identidade):\n${profile}\n\nO que o usuário está sentindo agora:\n${userText}`
+      : userText;
+
     _depersHistory.push({ role: 'user', content: userText });
     const resultEl = document.getElementById('depersResult');
     const inputEl  = document.getElementById('depersInput');
@@ -5565,7 +5608,7 @@ function showSosLevelPopup(anchorBtn, data) {
     try {
       const r = await fetch('/api/sos', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ message: userText, mode: 'depers', sosLevel: _sosLevel||5, chatHistory: _depersHistory.slice(-10) })
+        body: JSON.stringify({ message: fullMessage, mode: 'depers', sosLevel: _sosLevel||5, chatHistory: _depersHistory.slice(-10) })
       });
       if (!r.ok || !r.body) throw new Error('no stream');
       const reader = r.body.getReader();

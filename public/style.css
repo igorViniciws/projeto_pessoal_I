@@ -1713,6 +1713,15 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .sos-brain-result { margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
 .sos-bubble-user { align-self: flex-end; background: #ff6b35; color: #fff; border-radius: 18px 18px 4px 18px; padding: 10px 14px; max-width: 85%; font-size: 14px; line-height: 1.5; word-break: break-word; }
 .sos-bubble-ignis { align-self: flex-start; border-radius: 18px 18px 18px 4px !important; }
+.depers-profile-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.depers-profile-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.depers-profile-label { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.5); text-transform: uppercase; letter-spacing: .5px; }
+.depers-profile-edit-btn { background: none; border: 1px solid rgba(255,255,255,.15); color: rgba(255,255,255,.5); font-size: 11px; padding: 3px 10px; border-radius: 20px; cursor: pointer; }
+.depers-profile-edit-btn:hover { color: #fff; border-color: rgba(255,255,255,.3); }
+.depers-profile-empty { font-size: 13px; color: rgba(255,255,255,.35); margin: 0; }
+.depers-profile-text { font-size: 13px; color: rgba(255,255,255,.7); line-height: 1.5; white-space: pre-wrap; }
+.depers-profile-textarea { width: 100%; margin-bottom: 8px; border: 1px solid rgba(255,255,255,.15) !important; border-radius: 8px !important; padding: 8px 10px !important; min-height: 80px !important; max-height: 200px !important; resize: none; }
+.depers-profile-save-btn { background: #ff6b35; color: #fff; border: none; border-radius: 20px; padding: 7px 20px; font-size: 13px; cursor: pointer; width: 100%; }
 .sos-chat-input-row { display: flex; align-items: flex-end; gap: 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 6px 6px 6px 14px; }
 .sos-chat-input { flex: 1; background: none; border: none; outline: none; color: #fff; font-size: 14px; resize: none; min-height: 24px; max-height: 160px; line-height: 1.5; padding: 4px 0; font-family: inherit; overflow-y: auto; }
 .sos-chat-input::placeholder { color: rgba(255,255,255,.35); }

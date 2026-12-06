@@ -220,9 +220,25 @@
         <button class="sos-card-toggle" data-card="depers">▶</button>
       </div>
       <div class="sos-card-body" id="sosDepersBody" style="display:none">
+        <!-- Perfil salvo -->
+        <div class="depers-profile-box" id="depersProfileBox">
+          <div class="depers-profile-header">
+            <span class="depers-profile-label">Quem eu sou</span>
+            <button class="depers-profile-edit-btn" id="btnDepersProfileEdit">✏️ Editar</button>
+          </div>
+          <div id="depersProfileView">
+            <p class="depers-profile-empty" id="depersProfileEmpty">Nada salvo ainda. Clique em Editar e escreva sobre você.</p>
+            <div class="depers-profile-text" id="depersProfileText" style="display:none"></div>
+          </div>
+          <div id="depersProfileEditArea" style="display:none">
+            <textarea class="sos-chat-input depers-profile-textarea" id="depersProfileInput" placeholder="Meu nome é... Tenho X anos. Gosto de... As pessoas que amo são... Sou real porque..." rows="4"></textarea>
+            <button class="depers-profile-save-btn" id="btnDepersProfileSave">Salvar</button>
+          </div>
+        </div>
+        <!-- Chat -->
         <div class="sos-brain-result" id="depersResult" style="display:none"></div>
         <div class="sos-chat-input-row">
-          <textarea class="sos-chat-input" id="depersInput" placeholder="Me conta quem você é — seu nome, o que você gosta, pessoas que ama..." rows="1"></textarea>
+          <textarea class="sos-chat-input" id="depersInput" placeholder="Como você está se sentindo agora?" rows="1"></textarea>
           <button class="sos-chat-send" id="btnDepersHelp">➤</button>
         </div>
       </div>
