@@ -3078,18 +3078,26 @@ function openCalendar(hiddenId, btnId, clearId, onChange) {
   document.getElementById('calSaveBtn').style.display = 'none';
   const pop = document.getElementById('calPopup');
   pop.style.display = 'flex';
+  _attachCalOutside();
+}
+function _attachCalOutside() {
   document.removeEventListener('click', calOutsideClick, true);
-  setTimeout(() => document.addEventListener('click', calOutsideClick, true), 20);
+  document.removeEventListener('touchend', calOutsideClick, true);
+  // Delay maior para mobile não fechar imediatamente após o touchend que abriu
+  setTimeout(() => {
+    document.addEventListener('click', calOutsideClick, true);
+    document.addEventListener('touchend', calOutsideClick, true);
+  }, 400);
 }
 function calOutsideClick(e) {
   const pop = document.getElementById('calPopup');
   if (!pop || pop.style.display === 'none') {
     document.removeEventListener('click', calOutsideClick, true);
+    document.removeEventListener('touchend', calOutsideClick, true);
     return;
   }
   const inner = pop.querySelector('.cal-inner');
   const path = e.composedPath ? e.composedPath() : [];
-  // Check current DOM + original event path (handles calGrid rebuild after touchend)
   const insideInner = inner && (
     inner.contains(e.target) ||
     path.some(el => el === inner || el === pop)
@@ -3219,8 +3227,7 @@ function openRangeCalendar(startVal, endVal, _anchorEl, onSave) {
   saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
   saveBtn.textContent = 'Confirmar';
   renderCalendar();
-  document.removeEventListener('click', calOutsideClick, true);
-  setTimeout(() => document.addEventListener('click', calOutsideClick, true), 50);
+  _attachCalOutside();
 }
 function clearCalDate(hiddenId, btnId, clearId, onChange) {
   const hidden = document.getElementById(hiddenId);
@@ -3242,6 +3249,7 @@ document.getElementById('calNext').addEventListener('click', e => { e.stopPropag
 function closeCalendar() {
   document.getElementById('calPopup').style.display = 'none';
   document.removeEventListener('click', calOutsideClick, true);
+  document.removeEventListener('touchend', calOutsideClick, true);
   if (_calRangeMode) { _calRangeMode = false; _calRangeStart = null; _calRangeEnd = null; _calRangeOnSave = null; }
 }
 document.getElementById('calTodayBtn').addEventListener('click', e => { e.stopPropagation(); selectCalDate(today()); });
