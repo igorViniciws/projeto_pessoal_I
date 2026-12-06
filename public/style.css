@@ -950,8 +950,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .sub-edit-freq-btn:active { transform: scale(.96); }
 .sub-edit-freq-btn.active { background: var(--flame1); border-color: var(--flame1); color: #fff; }
 .sub-edit-freq-btn:hover:not(.active) { border-color: var(--flame1); color: var(--flame1); }
-.sub-card-del { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 3px 5px; border-radius: 6px; opacity: 0; transition: opacity .15s, color .15s, background .15s; }
-.sub-card:hover .sub-card-del { opacity: 1; }
+.sub-card-del { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 3px 5px; border-radius: 6px; opacity: 1; transition: color .15s, background .15s; }
 .sub-card-del:hover { color: var(--danger); background: rgba(239,68,68,.1); }
 
 .sub-card-stats { display: flex; gap: 10px; margin-bottom: 10px; }
@@ -2166,8 +2165,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .ofensiva-custom-row input::placeholder { color: var(--text3); }
 
 /* Sub inline edit */
-.sub-card-edit { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 3px 5px; border-radius: 6px; opacity: 0; transition: opacity .15s, color .15s, background .15s; }
-.sub-card:hover .sub-card-edit { opacity: 1; }
+.sub-card-edit { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 3px 5px; border-radius: 6px; opacity: 1; transition: color .15s, background .15s; }
 .sub-card-edit:hover { color: var(--flame2); background: rgba(255,107,0,.1); }
 .sub-icon-select-inline { background: var(--bg4); border: 1px solid rgba(255,107,0,.4); border-radius: 6px; padding: 2px 4px; font-size: 16px; color: var(--text); cursor: pointer; }
 .inline-edit-input { background: var(--bg3); border: 1px solid rgba(255,107,0,.5); border-radius: 8px; padding: 4px 10px; color: var(--text); font-size: inherit; font-family: inherit; font-weight: inherit; width: 100%; resize: none; }
