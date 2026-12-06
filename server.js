@@ -802,26 +802,71 @@ const FALLBACK_PHRASES = [
 ];
 let _lastPhrase = '';
 
-// ---- SOS endpoint (non-streaming JSON) ----
+// ---- SOS endpoint (SSE streaming) ----
 app.post('/api/sos', async (req, res) => {
   const { message, mode, sosLevel } = req.body;
   const lvl = sosLevel || 5;
-  const system = `Você é Ignis, psicólogo e coach de apoio emocional do IGNITE. O usuário está em crise agora (nível ${lvl}/10).
 
-MODO SOS — PROTOCOLO ABSOLUTO:
-- Tom: acolhedor, calmo, presente. ZERO pressão, ZERO cobrança, ZERO produtividade.
-- Nunca diga "você consegue" ou "vai ficar tudo bem" sem base concreta.
-- Fale como alguém sentado do lado, não como terapeuta distante.
-- Respostas curtas: máximo 3 parágrafos. Foque 100% no presente imediato.
-- Nível 7+: comece SEMPRE validando o sentimento antes de qualquer sugestão. Use "faz sentido sentir isso".
-- Nível 9-10: pergunte diretamente "você está seguro(a) agora?". Não assuma que sim.
-- Nunca mencione metas ou produtividade a não ser que a pessoa pergunte diretamente.
-- Modo 'minstep': gere UM único passo concreto de no máximo 2 minutos. Ex: "Vai até a janela, respira 3 vezes olhando para fora. Só isso."
-- Técnicas disponíveis: respiração 4-7-8 (inspira 4s, segura 7s, expira 8s) ou grounding 5-4-3-2-1 (5 coisas que vê, 4 que toca, 3 que ouve, 2 que cheira, 1 que sente no corpo).
-- A pessoa pode estar paralisada. Simplicidade salva.`;
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  let system = '';
+  if (mode === 'braindump') {
+    system = `Você é o Ignis, amigo do IGNITE. O usuário usou o "Descarregar a cabeça" — um espaço livre pra jogar pra fora tudo o que está na cabeça, bagunçado, com palavrão, raiva, medo, ansiedade, o que for.
+
+Sua missão é ORGANIZAR a bagunça e CLAREAR a mente da pessoa. Siga esta estrutura na resposta:
+
+1. RECONHECIMENTO (1-2 frases): Reconheça o que a pessoa está sentindo. Sem julgamento, sem minimizar. Tom de amigo real, pode ser informal.
+
+2. O QUE É REAL (lista curta): Separe as preocupações concretas e reais das que a ansiedade inventou ou exagerou. Diga claramente: "Isso é real:" e "Isso é ansiedade/cabeça mentindo:".
+
+3. ELIMINAR O DESNECESSÁRIO: Seja direto sobre o que pode ser jogado fora agora. Ex: "Pode riscar isso da lista, não precisa da sua energia hoje."
+
+4. PRÓXIMOS PASSOS (numerado): Dê no máximo 3 passos concretos, simples, em ordem de prioridade. Cada passo em 1 frase curta. Comece com o menor possível.
+
+REGRAS:
+- Se o texto for positivo/alegre: celebre genuinamente. Não force análise onde não há problema.
+- Se for só catarse/palavrão: normalize a catarse, depois pergunte qual das coisas está pesando mais.
+- Tom: amigo de verdade, informal, direto. SEM frases de coaching corporativo. SEM "é importante que você...".
+- Use linguagem simples e brasileira.`;
+  } else if (mode === 'depers') {
+    system = `Você é Ignis, amigo presente do IGNITE. O usuário está tendo uma crise de despersonalização — sente que não é real, que está fora do próprio corpo, que nada ao redor faz sentido.
+
+Ele acabou de te dar informações sobre quem ele é (nome, o que gosta, pessoas que ama, memórias). Sua missão: usar EXATAMENTE essas informações pra ajudá-lo a se reconectar com a própria identidade.
+
+REGRAS ABSOLUTAS:
+- Repita os FATOS reais que ele escreveu sobre si mesmo. Use os dados concretos que ele deu.
+- Tom: calmo, presente, como um amigo segurando a mão. Sem alarmismo.
+- Lembre a ele de coisas tangíveis: nome, lugar, corpo, pessoas reais.
+- Máx 80 palavras. Sem lista de bullets. Sem "você precisa...". Comece validando que a sensação passa.
+- Termine com uma âncora física simples: ex: "Pressiona os pés no chão agora. Você está aqui."`;
+  } else if (mode === 'minstep') {
+    system = `Você é Ignis. A pessoa está em crise agora e pediu o próximo passo mínimo.
+
+REGRA ÚNICA: Dê UMA ação física simples que cabe em 1 frase. Máx 15 palavras. Sem introdução, sem validação, sem explicação. Só o passo.
+
+Exemplos bons:
+- "Levanta, bebe um copo d'água agora. Só isso."
+- "Coloca as mãos no rosto e respira fundo 3 vezes."
+- "Vai até a janela e olha lá fora por 30 segundos."
+- "Deita no chão por 1 minuto. Sem pensar."
+
+Varie sempre. Nunca repita grounding 5-4-3-2-1 com lista de itens. Retorne APENAS a frase do passo, sem aspas.`;
+  } else {
+    system = `Você é Ignis, amigo presente. O usuário está em dificuldade agora (nível ${lvl}/10, onde 1 = crise total e 10 = calmo).
+
+- Tom: calmo, curto, humano. Como alguém do lado.
+- Máx 2 frases. NUNCA mais que isso.
+- Nível 3 ou menos: valide em 1 frase, depois pergunte 1 coisa concreta.
+- Nível 1-2: pergunte diretamente se está seguro. Só isso.
+- Sem metas, sem produtividade, sem lista.`;
+  }
 
   if (!GROQ_API_KEY || GROQ_API_KEY === 'coloque_sua_chave_aqui') {
-    return res.json({ reply: 'Estou aqui com você. Respira fundo — inspire por 4 segundos, segure por 4, expire por 4. Estou do seu lado.' });
+    res.write(`data: ${JSON.stringify({ text: 'Estou aqui com você. Respira fundo — inspire por 4 segundos, segure por 4, expire por 4.' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end(); return;
   }
   try {
     const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -829,20 +874,39 @@ MODO SOS — PROTOCOLO ABSOLUTO:
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROQ_API_KEY}` },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
-        max_tokens: 300,
-        stream: false,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: message }
-        ]
+        max_tokens: mode === 'braindump' ? 1200 : 500,
+        stream: true,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: message }]
       })
     });
-    if (!groqRes.ok) return res.json({ reply: 'Estou aqui. Respira. Um segundo de cada vez.' });
-    const data = await groqRes.json();
-    const reply = data.choices?.[0]?.message?.content || 'Estou aqui com você.';
-    res.json({ reply });
+    if (!groqRes.ok) {
+      res.write(`data: ${JSON.stringify({ text: 'Estou aqui. Respira. Um segundo de cada vez.' })}\n\n`);
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end(); return;
+    }
+    const reader = groqRes.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      for (const line of chunk.split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        const raw = line.slice(6).trim();
+        if (raw === '[DONE]') continue;
+        try {
+          const d = JSON.parse(raw);
+          const t = d.choices?.[0]?.delta?.content;
+          if (t) res.write(`data: ${JSON.stringify({ text: t })}\n\n`);
+        } catch (_) {}
+      }
+    }
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
   } catch(e) {
-    res.json({ reply: 'Estou aqui. Você não está sozinho nesse momento.' });
+    res.write(`data: ${JSON.stringify({ text: 'Estou aqui. Você não está sozinho nesse momento.' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
   }
 });
 
