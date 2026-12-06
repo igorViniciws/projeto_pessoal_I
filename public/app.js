@@ -1647,8 +1647,9 @@ function renderSubs(goal) {
     const timerSVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
     const timerRunDisplay = timer ? fmtTimerHours(timer.remaining) : null;
     const todayStr2 = today();
-    const inactive = s.startDate && s.startDate > todayStr2;
-    const daysUntil = inactive ? Math.ceil((new Date(s.startDate) - new Date(todayStr2 + 'T00:00:00')) / 86400000) : 0;
+    const sdNorm = s.startDate ? s.startDate.split('T')[0] : null;
+    const inactive = sdNorm && sdNorm > todayStr2;
+    const daysUntil = inactive ? Math.ceil((new Date(sdNorm) - new Date(todayStr2)) / 86400000) : 0;
     return `<div class="sub-card ${done?'sub-done':''} ${inactive?'sub-inactive':''}" data-subid="${s.id}">
       <div class="sub-card-top">
         <span class="sub-card-icon">${s.icon}</span>
@@ -1658,7 +1659,7 @@ function renderSubs(goal) {
           <button class="sub-card-del" data-subid="${s.id}" title="Remover">✕</button>
         </div>
       </div>
-      ${inactive ? `<div class="sub-inactive-label">Começa em ${daysUntil}d · ${formatCalDate(s.startDate)}</div>` : ''}
+      ${inactive ? `<div class="sub-inactive-label">Começa em ${daysUntil}d · ${formatCalDate(sdNorm)}</div>` : ''}
       <button class="sub-timer-btn ${timer?'timer-running':''} ${inactive?'sub-timer-inactive':''}" data-timerkey="${tkey}" data-goalid="${goal.id}" data-subid="${s.id}" data-label="${esc(s.name)}" title="Temporizador" ${inactive?'disabled':''}>
         ${timerSVG}
         <span>${timerRunDisplay || (s.duration ? s.duration : 'Iniciar timer')}</span>
