@@ -429,7 +429,20 @@ app.delete('/api/goals/:id/subcategories/:subId', async (req, res) => {
     if (!goal) return res.status(404).json({ error: 'Meta não encontrada.' });
     const idx = (goal.subcategories || []).findIndex(s => s.id === req.params.subId);
     if (idx === -1) return res.status(404).json({ error: 'Subcategoria não encontrada.' });
+    const removed = goal.subcategories[idx];
     goal.subcategories.splice(idx, 1);
+    // Remove from goal.checkIns any date that was only contributed by this sub
+    // (i.e. not present in any remaining sub's checkIns)
+    if (removed.checkIns && removed.checkIns.length > 0) {
+      const remainingDates = new Set();
+      (goal.subcategories || []).forEach(s => (s.checkIns || []).forEach(d => remainingDates.add(d)));
+      goal.checkIns = (goal.checkIns || []).filter(d => remainingDates.has(d));
+      // Recalculate streak
+      goal.streak = calcStreak(goal.checkIns);
+      goal.longestStreak = goal.checkIns.length > 0
+        ? Math.max(goal.longestStreak || 0, calcStreak(goal.checkIns))
+        : 0;
+    }
     await saveGoal(goal);
     res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -468,17 +481,15 @@ app.delete('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
     if (!(sub.checkIns || []).includes(today)) return res.status(400).json({ error: 'Nenhum check-in hoje para remover.' });
     sub.checkIns = sub.checkIns.filter(d => d !== today);
     sub.checkedInToday = false;
-    // Recalculate streak
-    sub.streak = 0;
-    if (sub.checkIns.length > 0) {
-      let streak = 0;
-      let d = new Date(today);
-      while (true) {
-        const ds = d.toISOString().split('T')[0];
-        if (sub.checkIns.includes(ds)) { streak++; d.setDate(d.getDate() - 1); }
-        else break;
-      }
-      sub.streak = streak;
+    // Recalculate sub streak
+    sub.streak = calcStreak(sub.checkIns);
+    // Remove today from goal.checkIns if no other sub has it
+    const otherSubsHaveToday = (goal.subcategories || [])
+      .filter(s => s.id !== sub.id)
+      .some(s => (s.checkIns || []).includes(today));
+    if (!otherSubsHaveToday) {
+      goal.checkIns = (goal.checkIns || []).filter(d => d !== today);
+      goal.streak = calcStreak(goal.checkIns);
     }
     await saveGoal(goal);
     res.json({ ok: true, sub });
