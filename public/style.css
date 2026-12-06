@@ -967,6 +967,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .btn-sub-checkin:disabled { background: var(--bg4); color: var(--success); border: 1px solid rgba(34,197,94,.2); cursor: default; box-shadow: none; }
 .btn-sub-undo { width: 100%; margin-top: 4px; background: transparent; color: var(--text3); border: 1px solid var(--border); border-radius: 8px; padding: 5px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s; }
 .btn-sub-undo:hover { color: var(--text1); border-color: var(--text2); background: var(--bg3); }
+.btn-sub-undo { width: 100%; margin-top: 4px; background: transparent; color: var(--text3); border: 1px solid var(--border); border-radius: 8px; padding: 5px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s; }
+.btn-sub-undo:hover { color: var(--text1); border-color: var(--text2); background: var(--bg3); }
 
 /* Detail footer check-in */
 .detail-checkin { padding: 16px 24px 20px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
