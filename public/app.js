@@ -1799,6 +1799,13 @@ function openSubDetail(goal, sub) {
   if (sdHidden) sdHidden.value = sub.deadline || '';
   if (sdBtn) { sdBtn.textContent = sub.deadline ? formatCalDate(sub.deadline) : 'Selecionar data'; sdBtn.classList.toggle('datepicker-btn-active', !!sub.deadline); }
   if (sdClr) sdClr.style.display = sub.deadline ? 'inline-flex' : 'none';
+  // Freq badge
+  const sdFreqBadge = document.getElementById('sdFreqBadge');
+  if (sdFreqBadge) {
+    const lbl = freqLabel(sub.frequency || '');
+    sdFreqBadge.textContent = lbl;
+    sdFreqBadge.style.display = lbl ? '' : 'none';
+  }
 
   // Streak bar
   const sdSB = document.getElementById('sdStreakBar');
@@ -2820,6 +2827,7 @@ function getFrequencyDeadline() {
 function freqLabel(deadline) {
   if (!deadline) return '';
   if (deadline === 'freq:daily') return '🔁 Diário';
+  if (deadline === 'freq:once') return '1️⃣ Único';
   if (deadline.startsWith('freq:weekly')) {
     const dayNames = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
     const dayPart = deadline.replace('freq:weekly:','').replace('freq:weekly','');
