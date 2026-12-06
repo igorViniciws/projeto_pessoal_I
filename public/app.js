@@ -3272,7 +3272,10 @@ document.getElementById('calClearBtn').addEventListener('click', e => {
 document.getElementById('calSaveBtn').addEventListener('click', e => {
   e.stopPropagation();
   if (_calRangeMode && _calRangeStart && _calRangeEnd) {
-    if (_calRangeOnSave) _calRangeOnSave(_calRangeStart, _calRangeEnd);
+    // garante ordem cronológica
+    const s = _calRangeStart <= _calRangeEnd ? _calRangeStart : _calRangeEnd;
+    const en = _calRangeStart <= _calRangeEnd ? _calRangeEnd : _calRangeStart;
+    if (_calRangeOnSave) _calRangeOnSave(s, en);
   }
   closeCalendar();
   document.getElementById('calSaveBtn').style.display = 'none';
