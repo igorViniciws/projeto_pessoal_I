@@ -5247,7 +5247,8 @@ function showSosLevelPopup(anchorBtn, data) {
   const CARD_TITLES = {
     breath: '🫁 Respiração guiada', ground: '⚓ Ancoragem 5-4-3-2-1',
     braindump: '🧠 Descarregar a cabeça',
-    priority: '🎯 O que realmente importa hoje?'
+    priority: '🎯 O que realmente importa hoje?',
+    depers: '🪞 Despersonalização'
   };
   const BODY_MAP = { breath:'sosBreathBody', ground:'sosGroundBody', braindump:'sosBrainDumpBody', priority:'sosPriorityBody', depers:'sosDepersBody' };
 
@@ -5553,53 +5554,81 @@ function showSosLevelPopup(anchorBtn, data) {
   });
 
   // ---- Despersonalização ----
-  const _DEPERS_KEY = '__ignite_depers_text__';
+  let _depersHistory = [];
 
-  function _depersRefresh() {
-    let saved = '';
-    try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
-    const viewMode  = document.getElementById('depersViewMode');
-    const editMode  = document.getElementById('depersEditMode');
-    const savedDiv  = document.getElementById('depers-saved-text');
-    const emptyTip  = document.getElementById('depersEmptyTip');
-    if (saved) {
-      emptyTip.style.display = 'none';
-      savedDiv.style.display = '';
-      savedDiv.textContent = saved;
-    } else {
-      emptyTip.style.display = '';
-      savedDiv.style.display = 'none';
+  async function depersSend(userText) {
+    _depersHistory.push({ role: 'user', content: userText });
+    const resultEl = document.getElementById('depersResult');
+    const inputEl  = document.getElementById('depersInput');
+    const btnEl    = document.getElementById('btnDepersHelp');
+    btnEl.disabled = true;
+    inputEl.disabled = true;
+    inputEl.value = '';
+    inputEl.style.height = '';
+
+    const userBubble = document.createElement('div');
+    userBubble.className = 'sos-bubble-user';
+    userBubble.textContent = userText;
+    resultEl.appendChild(userBubble);
+    resultEl.style.display = '';
+
+    try {
+      const r = await fetch('/api/sos', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ message: userText, mode: 'depers', sosLevel: _sosLevel||5, chatHistory: _depersHistory.slice(-10) })
+      });
+      if (!r.ok || !r.body) throw new Error('no stream');
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', full = '';
+      const msgEl = document.createElement('div');
+      msgEl.className = 'minstep-card sos-stream-out sos-bubble-ignis';
+      resultEl.appendChild(msgEl);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === '[DONE]') continue;
+          try {
+            const ch = JSON.parse(raw);
+            if (ch.text) { full += ch.text; msgEl.innerHTML = formatMsg(full); }
+          } catch {}
+        }
+      }
+      _depersHistory.push({ role: 'assistant', content: full });
+    } catch(e) {
+      const errEl = document.createElement('div');
+      errEl.className = 'minstep-card sos-bubble-ignis';
+      errEl.textContent = 'Você é real. Você está aqui. Respira comigo.';
+      resultEl.appendChild(errEl);
     }
-    viewMode.style.display = '';
-    editMode.style.display = 'none';
+    btnEl.disabled = false;
+    inputEl.disabled = false;
+    inputEl.focus();
   }
 
-  _depersRefresh();
-
-  document.getElementById('btnDepersEdit').addEventListener('click', () => {
-    let saved = '';
-    try { saved = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
-    document.getElementById('depersInput').value = saved;
-    document.getElementById('depersViewMode').style.display = 'none';
-    document.getElementById('depersEditMode').style.display = '';
-    document.getElementById('depersResult').style.display = 'none';
-  });
-
-  document.getElementById('btnDépersSave').addEventListener('click', () => {
-    const text = document.getElementById('depersInput').value.trim();
-    try { localStorage.setItem(_DEPERS_KEY, text); } catch(e) {}
-    _depersRefresh();
-    showToast('Salvo! Use quando precisar.', 'success');
-  });
-
   document.getElementById('btnDepersHelp').addEventListener('click', async () => {
-    let text = '';
-    try { text = localStorage.getItem(_DEPERS_KEY) || ''; } catch(e) {}
-    if (!text) { showToast('Escreva e salve algo sobre você primeiro', 'error'); return; }
-    await fetchSosStream('depers', text,
-      document.getElementById('depersResult'),
-      document.getElementById('btnDepersHelp'),
-      '🤝 Me ajuda a lembrar quem sou');
+    const text = document.getElementById('depersInput').value.trim();
+    if (!text) return;
+    await depersSend(text);
+  });
+
+  document.getElementById('depersInput').addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const text = document.getElementById('depersInput').value.trim();
+      if (text) await depersSend(text);
+    }
+  });
+
+  document.getElementById('depersInput').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 160) + 'px';
   });
 }
 
