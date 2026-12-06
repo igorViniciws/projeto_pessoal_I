@@ -1010,20 +1010,7 @@ function populateDetail(goal) {
   const isFreqBased = isWeeklyFreq || isMonthlyFreq || goalFreq === 'freq:daily' || goalFreq === 'freq:once';
   const prazoRow = document.getElementById('detailPrazoRow');
 
-  if (isWeeklyFreq) {
-    // Oculta PRAZO e mostra dias da semana selecionados
-    if (prazoRow) prazoRow.style.display = 'none';
-    if (detailPrazoManual) detailPrazoManual.style.display = 'none';
-    if (detailPrazoAuto) {
-      const DAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-      const dayPart = goalFreq.replace('freq:weekly:','').replace('freq:weekly','');
-      const dayLabels = dayPart ? dayPart.split(',').map(d => DAY_NAMES[+d]).join(' · ') : 'Seg · Ter · Qua · Qui · Sex';
-      detailPrazoAuto.style.display = '';
-      detailPrazoAuto.style.opacity = '1';
-      detailPrazoAuto.textContent = `📆 ${dayLabels}`;
-    }
-    effectiveDeadline = '';
-  } else if (hasSubs2) {
+  if (hasSubs2) {
     // Bloqueia edição manual e mostra prazo calculado das subcategorias
     if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = 'none';
@@ -1046,9 +1033,38 @@ function populateDetail(goal) {
     if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = '';
     if (detailPrazoAuto) detailPrazoAuto.style.display = 'none';
-    if (dlHidden) dlHidden.value = goal.deadline || '';
-    if (dlBtn) { dlBtn.textContent = goal.deadline ? formatCalDate(goal.deadline) : 'Selecionar data'; dlBtn.classList.toggle('datepicker-btn-active', !!goal.deadline); }
-    if (dlClr) dlClr.style.display = goal.deadline ? 'inline-flex' : 'none';
+    // Determine which freq tab is active
+    const dl = goal.deadline || '';
+    let activeFreq = 'diario';
+    if (dl.startsWith('freq:weekly')) activeFreq = 'semanal';
+    else if (dl.startsWith('freq:monthly')) activeFreq = 'mensal';
+    else if (dl.startsWith('freq:yearly')) activeFreq = 'anual';
+    // Activate the right tab button
+    document.querySelectorAll('.detail-freq-btn').forEach(b => b.classList.toggle('active', b.dataset.freq === activeFreq));
+    // Show/hide panels
+    document.getElementById('detailFreqDiario').style.display  = activeFreq === 'diario'  ? '' : 'none';
+    document.getElementById('detailFreqSemanal').style.display = activeFreq === 'semanal' ? '' : 'none';
+    document.getElementById('detailFreqMensal').style.display  = activeFreq === 'mensal'  ? '' : 'none';
+    document.getElementById('detailFreqAnual').style.display   = activeFreq === 'anual'   ? '' : 'none';
+    // Populate Diário panel
+    if (dlHidden) dlHidden.value = (!dl.startsWith('freq:')) ? dl : '';
+    if (dlBtn) { dlBtn.textContent = (!dl.startsWith('freq:') && dl) ? formatCalDate(dl) : 'Selecionar data'; dlBtn.classList.toggle('datepicker-btn-active', !dl.startsWith('freq:') && !!dl); }
+    if (dlClr) dlClr.style.display = (!dl.startsWith('freq:') && dl) ? 'inline-flex' : 'none';
+    // Populate Semanal panel
+    const activeDays = dl.startsWith('freq:weekly:') ? dl.replace('freq:weekly:','').split(',') : [];
+    document.querySelectorAll('.detail-weekdays .weekday-btn').forEach(b => b.classList.toggle('active', activeDays.includes(b.dataset.day)));
+    // Populate Mensal panel
+    const mensalDay = dl.startsWith('freq:monthly:') ? dl.replace('freq:monthly:','') : '1';
+    const mensalInput = document.getElementById('detailFreqMensalDay');
+    if (mensalInput) mensalInput.value = mensalDay;
+    // Populate Anual panel
+    const anualHidden = document.getElementById('goalDeadlineAnual');
+    const anualBtn = document.getElementById('goalDeadlineAnualBtn');
+    const anualClr = document.getElementById('goalDeadlineAnualClear');
+    const anualDate = dl.startsWith('freq:yearly:') ? dl.replace('freq:yearly:','') : '';
+    if (anualHidden) anualHidden.value = anualDate;
+    if (anualBtn) { anualBtn.textContent = anualDate ? formatCalDate(anualDate) : 'Selecionar data'; anualBtn.classList.toggle('datepicker-btn-active', !!anualDate); }
+    if (anualClr) anualClr.style.display = anualDate ? 'inline-flex' : 'none';
   }
 
   // Check-ins efetivos: se tem subcategorias, combina os check-ins de todas elas
@@ -2781,6 +2797,7 @@ function freqLabel(deadline) {
     return `🔁 Semanal: ${days}`;
   }
   if (deadline.startsWith('freq:monthly:')) return `🔁 Mensal: dia ${deadline.replace('freq:monthly:','')}`;
+  if (deadline.startsWith('freq:yearly:')) return `🔁 Anual: ${formatCalDate(deadline.replace('freq:yearly:',''))}`;
   return `📅 ${deadline}`;
 }
 
@@ -3340,6 +3357,60 @@ document.getElementById('goalDeadlineDetailClear').addEventListener('click', e =
   clearCalDate('goalDeadlineDetail','goalDeadlineDetailBtn','goalDeadlineDetailClear', null);
   saveGoalDeadline(null);
 });
+document.getElementById('goalDeadlineAnualBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  openCalendar('goalDeadlineAnual','goalDeadlineAnualBtn','goalDeadlineAnualClear', dl => {
+    if (dl) saveGoalDeadlineFromPanel();
+  });
+});
+document.getElementById('goalDeadlineAnualClear').addEventListener('click', e => {
+  e.stopPropagation();
+  clearCalDate('goalDeadlineAnual','goalDeadlineAnualBtn','goalDeadlineAnualClear', null);
+  saveGoalDeadline(null);
+});
+// Detail freq tab buttons
+document.querySelectorAll('.detail-freq-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.detail-freq-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.freq;
+    document.getElementById('detailFreqDiario').style.display  = f === 'diario'  ? '' : 'none';
+    document.getElementById('detailFreqSemanal').style.display = f === 'semanal' ? '' : 'none';
+    document.getElementById('detailFreqMensal').style.display  = f === 'mensal'  ? '' : 'none';
+    document.getElementById('detailFreqAnual').style.display   = f === 'anual'   ? '' : 'none';
+    if (f !== 'diario' && f !== 'anual') saveGoalDeadlineFromPanel();
+  });
+});
+document.querySelectorAll('.detail-weekdays .weekday-btn').forEach(btn => {
+  btn.addEventListener('click', () => { btn.classList.toggle('active'); saveGoalDeadlineFromPanel(); });
+});
+document.getElementById('detailFreqMensalDay').addEventListener('change', () => saveGoalDeadlineFromPanel());
+
+function getDetailFreqDeadline() {
+  const activeBtn = document.querySelector('.detail-freq-btn.active');
+  const freq = activeBtn ? activeBtn.dataset.freq : 'diario';
+  if (freq === 'diario') {
+    return document.getElementById('goalDeadlineDetail').value || null;
+  }
+  if (freq === 'semanal') {
+    const days = [...document.querySelectorAll('.detail-weekdays .weekday-btn.active')].map(b => b.dataset.day).join(',');
+    return days ? `freq:weekly:${days}` : 'freq:weekly:1,2,3,4,5';
+  }
+  if (freq === 'mensal') {
+    const day = document.getElementById('detailFreqMensalDay').value || '1';
+    return `freq:monthly:${day}`;
+  }
+  if (freq === 'anual') {
+    const date = document.getElementById('goalDeadlineAnual').value;
+    return date ? `freq:yearly:${date}` : null;
+  }
+  return null;
+}
+
+function saveGoalDeadlineFromPanel() {
+  saveGoalDeadline(getDetailFreqDeadline());
+}
+
 async function saveGoalDeadline(dl) {
   if (!currentDetailGoal) return;
   const r = await fetch(`/api/goals/${currentDetailGoal.id}`, {
@@ -3352,7 +3423,8 @@ async function saveGoalDeadline(dl) {
     const idx = goals.findIndex(g => g.id === goal.id);
     if (idx >= 0) goals[idx] = goal;
     renderHeatmap365(goal.checkIns, goal.notes || {}, goal.createdAt, goal.deadline);
-    showToast(dl ? `Prazo: ${formatCalDate(dl)}` : 'Prazo removido.', 'success');
+    const label = dl ? (dl.startsWith('freq:') ? freqLabel(dl) : `Prazo: ${formatCalDate(dl)}`) : 'Prazo removido.';
+    showToast(label, 'success');
   }
 }
 

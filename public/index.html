@@ -328,10 +328,47 @@
     <div class="detail-prazo-row" id="detailPrazoRow">
       <label>📅 Prazo</label>
       <!-- Modo manual (sem subcategorias) -->
-      <div class="datepicker-wrap" id="detailPrazoManual">
-        <button type="button" class="datepicker-btn" id="goalDeadlineDetailBtn">Selecionar data</button>
-        <button type="button" class="datepicker-clear" id="goalDeadlineDetailClear" style="display:none">✕</button>
-        <input type="hidden" id="goalDeadlineDetail">
+      <div id="detailPrazoManual">
+        <!-- Freq buttons -->
+        <div class="detail-freq-row">
+          <button type="button" class="detail-freq-btn" data-freq="diario">Diário</button>
+          <button type="button" class="detail-freq-btn" data-freq="semanal">Semanal</button>
+          <button type="button" class="detail-freq-btn" data-freq="mensal">Mensal</button>
+          <button type="button" class="detail-freq-btn" data-freq="anual">Anual</button>
+        </div>
+        <!-- Painel Diário: date picker -->
+        <div id="detailFreqDiario" style="display:none" class="detail-freq-panel">
+          <div class="datepicker-wrap">
+            <button type="button" class="datepicker-btn" id="goalDeadlineDetailBtn">Selecionar data</button>
+            <button type="button" class="datepicker-clear" id="goalDeadlineDetailClear" style="display:none">✕</button>
+            <input type="hidden" id="goalDeadlineDetail">
+          </div>
+        </div>
+        <!-- Painel Semanal: weekday selector -->
+        <div id="detailFreqSemanal" style="display:none" class="detail-freq-panel">
+          <div class="weekday-btns detail-weekdays">
+            <button type="button" class="weekday-btn" data-day="0">Dom</button>
+            <button type="button" class="weekday-btn" data-day="1">Seg</button>
+            <button type="button" class="weekday-btn" data-day="2">Ter</button>
+            <button type="button" class="weekday-btn" data-day="3">Qua</button>
+            <button type="button" class="weekday-btn" data-day="4">Qui</button>
+            <button type="button" class="weekday-btn" data-day="5">Sex</button>
+            <button type="button" class="weekday-btn" data-day="6">Sáb</button>
+          </div>
+        </div>
+        <!-- Painel Mensal: day of month -->
+        <div id="detailFreqMensal" style="display:none" class="detail-freq-panel">
+          <span class="sub-date-hint">Dia do mês:</span>
+          <input type="number" id="detailFreqMensalDay" class="freq-day-input" min="1" max="31" value="1">
+        </div>
+        <!-- Painel Anual: date picker -->
+        <div id="detailFreqAnual" style="display:none" class="detail-freq-panel">
+          <div class="datepicker-wrap">
+            <button type="button" class="datepicker-btn" id="goalDeadlineAnualBtn">Selecionar data</button>
+            <button type="button" class="datepicker-clear" id="goalDeadlineAnualClear" style="display:none">✕</button>
+            <input type="hidden" id="goalDeadlineAnual">
+          </div>
+        </div>
       </div>
       <!-- Modo automático (com subcategorias) -->
       <span class="detail-prazo-auto" id="detailPrazoAuto" style="display:none"></span>
