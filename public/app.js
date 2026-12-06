@@ -2112,6 +2112,30 @@ function openEditPanel() {
   const editBtn = document.getElementById('editIconBtn');
   if (editBtn) editBtn.textContent = editingIcon || '🎯';
 
+  // Populate freq selector
+  const dl = currentDetailGoal.deadline || '';
+  let activeFreq = 'diario';
+  if (dl.startsWith('freq:weekly')) activeFreq = 'semanal';
+  else if (dl.startsWith('freq:monthly')) activeFreq = 'mensal';
+  else if (dl.startsWith('freq:yearly')) activeFreq = 'anual';
+  document.querySelectorAll('#editFreqRow .detail-freq-btn').forEach(b => b.classList.toggle('active', b.dataset.freq === activeFreq));
+  document.getElementById('editFreqSemanal').style.display = activeFreq === 'semanal' ? '' : 'none';
+  document.getElementById('editFreqMensal').style.display  = activeFreq === 'mensal'  ? '' : 'none';
+  document.getElementById('editFreqAnual').style.display   = activeFreq === 'anual'   ? '' : 'none';
+  // Semanal days
+  const activeDays = dl.startsWith('freq:weekly:') ? dl.replace('freq:weekly:','').split(',') : [];
+  document.querySelectorAll('.edit-weekdays .weekday-btn').forEach(b => b.classList.toggle('active', activeDays.includes(b.dataset.day)));
+  // Mensal day
+  const mensalDay = dl.startsWith('freq:monthly:') ? dl.replace('freq:monthly:','') : '1';
+  document.getElementById('editFreqMensalDay').value = mensalDay;
+  // Anual date
+  const anualDate = dl.startsWith('freq:yearly:') ? dl.replace('freq:yearly:','') : '';
+  document.getElementById('editFreqAnualDate').value = anualDate;
+  const anualBtn = document.getElementById('editFreqAnualBtn');
+  anualBtn.textContent = anualDate ? formatCalDate(anualDate) : 'Selecionar data';
+  anualBtn.classList.toggle('datepicker-btn-active', !!anualDate);
+  document.getElementById('editFreqAnualClear').style.display = anualDate ? 'inline-flex' : 'none';
+
   panel.style.display = 'flex';
   document.getElementById('editTitleInput').focus();
   panel.onclick = e => { if (e.target === panel) closeEditPanel(); };
@@ -2147,6 +2171,45 @@ document.getElementById('btnEditHeader').addEventListener('click', openEditPanel
 document.getElementById('btnCancelEdit').addEventListener('click', closeEditPanel);
 document.getElementById('btnCancelEdit2').addEventListener('click', closeEditPanel);
 
+// Edit panel freq buttons
+document.querySelectorAll('#editFreqRow .detail-freq-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#editFreqRow .detail-freq-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.freq;
+    document.getElementById('editFreqSemanal').style.display = f === 'semanal' ? '' : 'none';
+    document.getElementById('editFreqMensal').style.display  = f === 'mensal'  ? '' : 'none';
+    document.getElementById('editFreqAnual').style.display   = f === 'anual'   ? '' : 'none';
+  });
+});
+document.querySelectorAll('.edit-weekdays .weekday-btn').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('active')));
+document.getElementById('editFreqAnualBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  openCalendar('editFreqAnualDate','editFreqAnualBtn','editFreqAnualClear', () => {});
+});
+document.getElementById('editFreqAnualClear').addEventListener('click', e => {
+  e.stopPropagation();
+  clearCalDate('editFreqAnualDate','editFreqAnualBtn','editFreqAnualClear', null);
+});
+
+function getEditFreqDeadline() {
+  const activeBtn = document.querySelector('#editFreqRow .detail-freq-btn.active');
+  const freq = activeBtn ? activeBtn.dataset.freq : 'diario';
+  if (freq === 'diario') return null;
+  if (freq === 'semanal') {
+    const days = [...document.querySelectorAll('.edit-weekdays .weekday-btn.active')].map(b => b.dataset.day).join(',');
+    return days ? `freq:weekly:${days}` : 'freq:weekly:1,2,3,4,5';
+  }
+  if (freq === 'mensal') {
+    return `freq:monthly:${document.getElementById('editFreqMensalDay').value || '1'}`;
+  }
+  if (freq === 'anual') {
+    const d = document.getElementById('editFreqAnualDate').value;
+    return d ? `freq:yearly:${d}` : null;
+  }
+  return null;
+}
+
 document.getElementById('btnSaveEdit').addEventListener('click', async () => {
   if (!currentDetailGoal) return;
   const title = document.getElementById('editTitleInput').value.trim();
@@ -2154,7 +2217,7 @@ document.getElementById('btnSaveEdit').addEventListener('click', async () => {
   if (!title) { showToast('Nome não pode ser vazio', 'error'); return; }
 
   // Save custom icon to catMeta override per goal (store in goal object via custom field)
-  const body = { title, why, duration: document.getElementById('editDuration').value || null };
+  const body = { title, why, duration: document.getElementById('editDuration').value || null, deadline: getEditFreqDeadline() };
   if (editingIcon) body.customIcon = editingIcon;
 
   const r = await fetch(`/api/goals/${currentDetailGoal.id}`, {

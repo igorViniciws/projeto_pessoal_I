@@ -643,6 +643,40 @@
         <textarea id="editWhyInput" rows="3" maxlength="300" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;resize:none"></textarea>
       </div>
       <div class="edit-field-group">
+        <label>🔁 Frequência</label>
+        <div class="detail-freq-row" id="editFreqRow">
+          <button type="button" class="detail-freq-btn" data-freq="diario">Diário</button>
+          <button type="button" class="detail-freq-btn" data-freq="semanal">Semanal</button>
+          <button type="button" class="detail-freq-btn" data-freq="mensal">Mensal</button>
+          <button type="button" class="detail-freq-btn" data-freq="anual">Anual</button>
+        </div>
+        <!-- Semanal: dias da semana -->
+        <div id="editFreqSemanal" style="display:none;margin-top:8px">
+          <div class="weekday-btns edit-weekdays">
+            <button type="button" class="weekday-btn" data-day="0">Dom</button>
+            <button type="button" class="weekday-btn" data-day="1">Seg</button>
+            <button type="button" class="weekday-btn" data-day="2">Ter</button>
+            <button type="button" class="weekday-btn" data-day="3">Qua</button>
+            <button type="button" class="weekday-btn" data-day="4">Qui</button>
+            <button type="button" class="weekday-btn" data-day="5">Sex</button>
+            <button type="button" class="weekday-btn" data-day="6">Sáb</button>
+          </div>
+        </div>
+        <!-- Mensal: dia do mês -->
+        <div id="editFreqMensal" style="display:none;margin-top:8px">
+          <span class="sub-date-hint">Dia do mês:</span>
+          <input type="number" id="editFreqMensalDay" class="freq-day-input" min="1" max="31" value="1">
+        </div>
+        <!-- Anual: data -->
+        <div id="editFreqAnual" style="display:none;margin-top:8px">
+          <div class="datepicker-wrap">
+            <button type="button" class="datepicker-btn" id="editFreqAnualBtn">Selecionar data</button>
+            <button type="button" class="datepicker-clear" id="editFreqAnualClear" style="display:none">✕</button>
+            <input type="hidden" id="editFreqAnualDate">
+          </div>
+        </div>
+      </div>
+      <div class="edit-field-group">
         <label>⏱️ Tempo por sessão</label>
         <select id="editDuration" class="duration-select" style="width:100%">
           <option value="">Livre</option>
