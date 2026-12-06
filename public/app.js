@@ -819,9 +819,12 @@ async function loadGoals() {
 
 let _groupTimersRestored = false;
 function goalSortKey(g) {
-  // Prioriza startDate, depois deadline, depois createdAt
-  const start = g.startDate || (g.deadline && !g.deadline.startsWith('freq:') ? g.deadline : null) || g.createdAt || '9999';
-  return start;
+  // Data própria do goal
+  const ownDate = g.startDate || (g.deadline && !g.deadline.startsWith('freq:') ? g.deadline : null);
+  // Menor startDate entre subcategorias
+  const subDates = (g.subcategories || []).map(s => s.startDate || (s.deadline && !s.deadline.startsWith('freq:') ? s.deadline : null)).filter(Boolean);
+  const subEarliest = subDates.length ? subDates.sort()[0] : null;
+  return ownDate || subEarliest || g.createdAt || '9999';
 }
 
 function renderGoals() {
