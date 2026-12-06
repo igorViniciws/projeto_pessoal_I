@@ -1013,7 +1013,6 @@ function populateDetail(goal) {
   if (hasSubs2) {
     // Bloqueia edição manual e mostra prazo calculado das subcategorias
     const _fb = document.getElementById('detailFreqBadge'); if (_fb) _fb.style.display = 'none';
-    if (prazoRow) prazoRow.style.display = '';
     if (detailPrazoManual) detailPrazoManual.style.display = 'none';
     const subDeadlines = subs.map(s => s.deadline).filter(Boolean).sort();
     if (subDeadlines.length > 0) {
@@ -1030,8 +1029,7 @@ function populateDetail(goal) {
       }
     }
   } else {
-    // Modo manual
-    if (prazoRow) prazoRow.style.display = '';
+    // Modo manual (prazoRow fica oculto no detalhe)
     if (detailPrazoManual) detailPrazoManual.style.display = '';
     if (detailPrazoAuto) detailPrazoAuto.style.display = 'none';
     // Determine which freq tab is active
