@@ -531,6 +531,10 @@ app.get('/api/ofensiva', async (req, res) => {
       const fakeData = { goals, ofensiva: o, dailyLog };
       checkOfensivaStatus(fakeData);
       o = fakeData.ofensiva;
+      // corrige startDate se foi salvo com data UTC futura em relação ao cliente
+      if (clientToday && o.startDate && o.startDate.split('T')[0] > clientToday) {
+        o.startDate = clientToday;
+      }
       await setConfig('ofensiva', o);
     }
     const frozen = o?.active && !!o.frozenSince;
