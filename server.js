@@ -567,6 +567,30 @@ app.post('/api/ofensiva', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// ---- User data sync (check-in diário, categorias, etc.) ----
+app.get('/api/userdata', async (req, res) => {
+  try {
+    const keys = ['activeCategories','customCategories','checkItemsExtra','checkGroupMeta','checkGroupHistory'];
+    const result = {};
+    await Promise.all(keys.map(async k => {
+      result[k] = await getConfig('ud_' + k).catch(() => null);
+    }));
+    // check data dos últimos 90 dias
+    const checkData = await getConfig('ud_checkData').catch(() => null);
+    result.checkData = checkData || {};
+    res.json(result);
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/userdata', async (req, res) => {
+  try {
+    const { key, value } = req.body;
+    if (!key) return res.status(400).json({ error: 'key required' });
+    await setConfig('ud_' + key, value);
+    res.json({ ok: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 // ---- Stats ----
 app.get('/api/stats', async (req, res) => {
   try {

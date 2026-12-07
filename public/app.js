@@ -3770,7 +3770,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
       el.style.display = show ? '' : 'none';
       if (show) { el.style.animation = 'none'; el.offsetHeight; el.style.animation = 'tabSlide .22s ease both'; }
     });
-    if (tab === 'check') renderCheckDaily();
+    if (tab === 'check') { _udLoad().then(() => renderCheckDaily()); }
     if (tab === 'sos') initSos();
     if (tab === 'dash') renderDashboard();
     // FAB muda conforme a aba
@@ -3806,21 +3806,65 @@ const PRESET_CATEGORIES = [
     items:[ {id:'reading',icon:'📖',label:'Leitura'} ] },
 ];
 
-function loadActiveCategories() {
-  try { return JSON.parse(localStorage.getItem('igniteActiveCategories') || 'null') || ['Alimentação','Sono','Exercício Físico','Água','Relaxamento']; }
-  catch { return ['Alimentação','Sono','Exercício Físico','Água','Relaxamento']; }
-}
-function saveActiveCategories(cats) { localStorage.setItem('igniteActiveCategories', JSON.stringify(cats)); }
+// ---- Cloud sync para dados do check-in diário ----
+const _udCache = {};
+let _udLoaded = false;
 
-function loadCustomCategories() {
-  try { return JSON.parse(localStorage.getItem('igniteCustomCategories') || '[]'); } catch { return []; }
+async function _udLoad() {
+  if (_udLoaded) return;
+  try {
+    const r = await fetch('/api/userdata');
+    if (r.ok) {
+      const d = await r.json();
+      Object.assign(_udCache, d);
+      // migra localStorage antigo para servidor se servidor estiver vazio
+      const migrate = async (lsKey, cacheKey, def) => {
+        if (_udCache[cacheKey] == null) {
+          try {
+            const ls = JSON.parse(localStorage.getItem(lsKey) || 'null');
+            if (ls != null) { _udCache[cacheKey] = ls; await _udSave(cacheKey, ls); }
+            else _udCache[cacheKey] = def;
+          } catch { _udCache[cacheKey] = def; }
+        }
+      };
+      await migrate('igniteActiveCategories', 'activeCategories', ['Alimentação','Sono','Exercício Físico','Água','Relaxamento']);
+      await migrate('igniteCustomCategories', 'customCategories', []);
+      await migrate('igniteCheckItemsExtra', 'checkItemsExtra', []);
+      await migrate('checkGroupMeta', 'checkGroupMeta', {});
+      await migrate('checkGroupHistory', 'checkGroupHistory', {});
+      // migra checkData dos últimos 7 dias
+      if (!_udCache.checkData || Object.keys(_udCache.checkData).length === 0) {
+        const merged = {};
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const k = d.toISOString().split('T')[0];
+          try { const v = JSON.parse(localStorage.getItem('igniteCheck_' + k) || 'null'); if (v) merged[k] = v; } catch {}
+        }
+        if (Object.keys(merged).length > 0) { _udCache.checkData = merged; await _udSave('checkData', merged); }
+        else _udCache.checkData = {};
+      }
+    }
+  } catch {}
+  _udLoaded = true;
 }
-function saveCustomCategories(cats) { localStorage.setItem('igniteCustomCategories', JSON.stringify(cats)); }
+
+async function _udSave(key, value) {
+  _udCache[key] = value;
+  try { await fetch('/api/userdata', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ key, value }) }); } catch {}
+}
+
+function loadActiveCategories() {
+  return _udCache.activeCategories || ['Alimentação','Sono','Exercício Físico','Água','Relaxamento'];
+}
+function saveActiveCategories(cats) { _udSave('activeCategories', cats); }
+
+function loadCustomCategories() { return _udCache.customCategories || []; }
+function saveCustomCategories(cats) { _udSave('customCategories', cats); }
 function allCategories() { return [...PRESET_CATEGORIES, ...loadCustomCategories()]; }
 
 function loadCheckItems() {
   const active = loadActiveCategories();
-  const extra = (() => { try { return JSON.parse(localStorage.getItem('igniteCheckItemsExtra')||'[]'); } catch { return []; } })();
+  const extra = _udCache.checkItemsExtra || [];
   const items = [];
   active.forEach(name => {
     const cat = allCategories().find(c => c.name === name);
@@ -3830,15 +3874,18 @@ function loadCheckItems() {
 }
 function saveCheckItems(items) {
   const presetIds = new Set(PRESET_CATEGORIES.flatMap(c => c.items.map(i => i.id)));
-  localStorage.setItem('igniteCheckItemsExtra', JSON.stringify(items.filter(i => !presetIds.has(i.id))));
+  _udSave('checkItemsExtra', items.filter(i => !presetIds.has(i.id)));
 }
 
-function checkKey() { return 'igniteCheck_' + today(); }
+function checkKey() { return today(); }
 function loadCheckData() {
-  try { return JSON.parse(localStorage.getItem(checkKey()) || '{}'); } catch { return {}; }
+  const all = _udCache.checkData || {};
+  return all[today()] || {};
 }
 function saveCheckData(data) {
-  localStorage.setItem(checkKey(), JSON.stringify(data));
+  const all = _udCache.checkData || {};
+  all[today()] = data;
+  _udSave('checkData', all);
   _reportOfensivaDaily();
 }
 
@@ -3857,10 +3904,8 @@ const GROUP_TYPE_DEFAULTS = {
   'Relaxamento': { type: 'exercise', goal: 20   },
   'Bem-estar':   { type: 'generic',  goal: 0    },
 };
-function loadGroupMeta() {
-  try { return JSON.parse(localStorage.getItem('checkGroupMeta') || '{}'); } catch { return {}; }
-}
-function saveGroupMeta(m) { localStorage.setItem('checkGroupMeta', JSON.stringify(m)); }
+function loadGroupMeta() { return _udCache.checkGroupMeta || {}; }
+function saveGroupMeta(m) { _udSave('checkGroupMeta', m); }
 function getGroupMeta(group) {
   const meta = loadGroupMeta();
   if (meta[group]) return meta[group];
@@ -3876,10 +3921,8 @@ function setGroupMeta(group, patch) {
 }
 
 // ---- Group history (daily value per group) ----
-function loadGroupHistory() {
-  try { return JSON.parse(localStorage.getItem('checkGroupHistory') || '{}'); } catch { return {}; }
-}
-function saveGroupHistory(h) { localStorage.setItem('checkGroupHistory', JSON.stringify(h)); }
+function loadGroupHistory() { return _udCache.checkGroupHistory || {}; }
+function saveGroupHistory(h) { _udSave('checkGroupHistory', h); }
 function getGroupValue(group) {
   const h = loadGroupHistory(); return (h[group] || {})[today()] || 0;
 }
@@ -5840,6 +5883,9 @@ async function renderDashboard() {
 }
 
 // ---- Init ----
-loadGoals();
-checkAndShowReport();
+(async () => {
+  await _udLoad();
+  loadGoals();
+  checkAndShowReport();
+})();
 
