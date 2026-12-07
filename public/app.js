@@ -779,7 +779,7 @@ function renderCard(goal) {
 // ---- Load & render ----
 async function loadGlobalOfensiva() {
   try {
-    const r = await fetch('/api/ofensiva');
+    const r = await fetch('/api/ofensiva?date=' + today());
     const d = await r.json();
     globalOfensiva = d.ofensiva;
     globalOfensivaDaysLeft = d.daysLeft;
@@ -896,7 +896,7 @@ function openOfensivaModal() {
     if (!days || days < 1) { showToast('Escolha o número de dias', 'error'); return; }
     const r = await fetch('/api/ofensiva', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ days })
+      body: JSON.stringify({ days, date: today() })
     });
     if (r.ok) {
       const d = await r.json();

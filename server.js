@@ -120,9 +120,9 @@ function calcStreak(checkIns) {
   return streak;
 }
 
-function ofensivaDaysLeft(o) {
+function ofensivaDaysLeft(o, clientToday) {
   if (!o || !o.active) return null;
-  const today = new Date().toISOString().split('T')[0];
+  const today = clientToday || new Date().toISOString().split('T')[0];
   const start = o.startDate.split('T')[0];
   const msPerDay = 86400000;
   const elapsed = Math.round((new Date(today).getTime() - new Date(start).getTime()) / msPerDay);
@@ -523,6 +523,7 @@ app.post('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
 // ---- Ofensiva (global) ----
 app.get('/api/ofensiva', async (req, res) => {
   try {
+    const clientToday = req.query.date || null;
     const goals = await getGoals();
     let o = await getConfig('ofensiva');
     if (o) {
@@ -533,7 +534,7 @@ app.get('/api/ofensiva', async (req, res) => {
       await setConfig('ofensiva', o);
     }
     const frozen = o?.active && !!o.frozenSince;
-    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o), frozen });
+    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o, clientToday), frozen });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -554,16 +555,16 @@ app.post('/api/ofensiva/daily', async (req, res) => {
 });
 
 app.post('/api/ofensiva', async (req, res) => {
-  const { days, active } = req.body;
+  const { days, active, date: clientDate } = req.body;
   try {
     let o = null;
     if (active !== false) {
       if (!days || days < 1) return res.status(400).json({ error: 'Informe o número de dias.' });
-      const today = new Date().toISOString().split('T')[0];
+      const today = clientDate || new Date().toISOString().split('T')[0];
       o = { active: true, days: Number(days), startDate: today, lastChecked: today };
     }
     await setConfig('ofensiva', o);
-    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o) });
+    res.json({ ofensiva: o, daysLeft: ofensivaDaysLeft(o, clientDate) });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
