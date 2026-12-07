@@ -5891,5 +5891,7 @@ async function renderDashboard() {
   await _udLoad();
   loadGoals();
   checkAndShowReport();
+  // reporta estado do dia ao servidor para ativar freeze da ofensiva se necessario
+  setTimeout(() => _reportOfensivaDaily(), 3000);
 })();
 

@@ -166,10 +166,10 @@ function goalDueAndDone(g, dateStr) {
   return (g.checkIns || []).includes(dateStr);
 }
 
-function checkOfensivaStatus(data) {
+function checkOfensivaStatus(data, clientToday) {
   const o = data.ofensiva;
   if (!o || !o.active) return;
-  const today = new Date().toISOString().split('T')[0];
+  const today = clientToday || new Date().toISOString().split('T')[0];
   if (o.lastChecked === today) return;
   o.lastChecked = today;
 
@@ -182,9 +182,9 @@ function checkOfensivaStatus(data) {
   const goals = data.goals || [];
   if (goals.length === 0) return;
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yday = yesterday.toISOString().split('T')[0];
+  const ydayDate = new Date(today + 'T12:00:00');
+  ydayDate.setDate(ydayDate.getDate() - 1);
+  const yday = ydayDate.toISOString().split('T')[0];
 
   // Não penaliza o próprio dia de início da ofensiva
   if (yday === startDay) {
@@ -194,7 +194,7 @@ function checkOfensivaStatus(data) {
 
   // Condição 1: check-in diário (alimentação, sono...) — salvo pelo cliente via /api/ofensiva/daily
   const dailyLog = data.dailyLog || {};
-  const dailyDoneYday = dailyLog[yday]?.dailyDone !== false; // se não reportado ainda, não penaliza
+  const dailyDoneYday = dailyLog[yday]?.dailyDone === true; // se não reportado, penaliza
 
   // Condição 2: pelo menos 1 categoria/subcategoria devida e feita ontem
   const dueGoals = goals.filter(g => {
@@ -529,7 +529,7 @@ app.get('/api/ofensiva', async (req, res) => {
     if (o) {
       const dailyLog = await getConfig('ofensivaDailyLog') || {};
       const fakeData = { goals, ofensiva: o, dailyLog };
-      checkOfensivaStatus(fakeData);
+      checkOfensivaStatus(fakeData, clientToday);
       o = fakeData.ofensiva;
       // corrige startDate se foi salvo com data UTC futura em relação ao cliente
       if (clientToday && o.startDate && o.startDate.split('T')[0] > clientToday) {
