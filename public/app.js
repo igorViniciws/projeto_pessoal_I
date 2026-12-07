@@ -238,7 +238,7 @@ const catMeta = {
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 // ---- Date helpers ----
-function today() { return new Date().toISOString().split('T')[0]; }
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function dateMinusDays(n) { return new Date(Date.now() - n * 86400000).toISOString().split('T')[0]; }
 function last7() { return Array.from({length:7}, (_,i) => dateMinusDays(6-i)); }
 function last30() { return Array.from({length:30}, (_,i) => dateMinusDays(29-i)); }
