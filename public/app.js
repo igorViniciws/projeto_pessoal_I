@@ -960,18 +960,23 @@ async function _reportOfensivaDaily() {
 
 // ---- Quick check-in (from card) ----
 async function quickCheckin(id) {
-  const r = await fetch(`/api/goals/${id}/checkin`, { method:'POST' });
-  const d = await r.json();
-  if (r.ok) {
-    const g = goals.find(g => g.id === id);
-    if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
-    renderGoals(); loadStats();
-    _reportOfensivaDaily();
-    const rate = g ? completionRate(g.checkIns, 30) : 0;
-    const ctx = g ? { title: g.title, why: g.why, streak: d.streak, rate30: rate, longestStreak: d.longestStreak } : null;
-    showCelebration(d.streak, false, id, today(), ctx);
-    if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
-  } else { showToast(d.error, 'error'); }
+  try {
+    const r = await fetch(`/api/goals/${id}/checkin`, { method:'POST' });
+    const d = await r.json();
+    if (r.ok) {
+      const g = goals.find(g => g.id === id);
+      if (g) { g.streak = d.streak; g.longestStreak = d.longestStreak; g.checkedInToday = true; g.checkIns = g.checkIns||[]; g.checkIns.push(today()); }
+      renderGoals(); loadStats();
+      _reportOfensivaDaily();
+      const rate = g ? completionRate(g.checkIns, 30) : 0;
+      const ctx = g ? { title: g.title, why: g.why, streak: d.streak, rate30: rate, longestStreak: d.longestStreak } : null;
+      showCelebration(d.streak, false, id, today(), ctx);
+      if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1000);
+    } else { showToast(d.error, 'error'); }
+  } catch(e) {
+    showToast('Servidor acordando... tente novamente em alguns segundos.', 'error');
+    await loadGoals(); renderGoals();
+  }
 }
 
 // ===== DETAIL MODAL =====
@@ -1888,31 +1893,38 @@ document.getElementById('subDetailOverlay').addEventListener('click', e => { if 
 
 // ---- Sub check-in ----
 async function subCheckin(goalId, subId) {
-  const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}/checkin`, { method:'POST' });
-  const d = await r.json();
-  if (r.ok) {
-    const gr = await fetch(`/api/goals/${goalId}`);
-    const goal = await gr.json();
-    currentDetailGoal = goal;
-    const idx = goals.findIndex(g => g.id === goalId);
-    if (idx >= 0) { goals[idx] = goal; renderGoals(); }
-    populateDetail(goal);
-    loadStats();
+  try {
+    const r = await fetch(`/api/goals/${goalId}/subcategories/${subId}/checkin`, { method:'POST' });
+    const d = await r.json();
+    if (r.ok) {
+      const gr = await fetch(`/api/goals/${goalId}`);
+      const goal = await gr.json();
+      currentDetailGoal = goal;
+      const idx = goals.findIndex(g => g.id === goalId);
+      if (idx >= 0) { goals[idx] = goal; renderGoals(); }
+      populateDetail(goal);
+      loadStats();
 
-    // Check if ALL subcategories are done today ↑ celebrate with parent streak
-    const allDone = goal.subcategories.length > 0 &&
-      goal.subcategories.every(s => s.checkedInToday);
+      const allDone = goal.subcategories.length > 0 &&
+        goal.subcategories.every(s => s.checkedInToday);
 
-    const sub = goal.subcategories?.find(s => s.id === subId);
-    const goalCtx = { title: goal.title, why: goal.why, subName: sub?.name };
-    if (allDone) {
-      setTimeout(() => showCelebration(d.parentStreak || goal.streak || d.streak, true, goalId, today(), goalCtx), 400);
-    } else {
-      showCelebration(d.streak, false, goalId, today(), goalCtx);
+      const sub = goal.subcategories?.find(s => s.id === subId);
+      const goalCtx = { title: goal.title, why: goal.why, subName: sub?.name };
+      if (allDone) {
+        setTimeout(() => showCelebration(d.parentStreak || goal.streak || d.streak, true, goalId, today(), goalCtx), 400);
+      } else {
+        showCelebration(d.streak, false, goalId, today(), goalCtx);
+      }
+      if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
+      _reportOfensivaDaily();
+    } else { showToast(d.error, 'error'); }
+  } catch(e) {
+    showToast('Servidor acordando... tente novamente em alguns segundos.', 'error');
+    if (currentDetailGoal) {
+      const gr = await fetch(`/api/goals/${goalId}`).catch(() => null);
+      if (gr?.ok) { const goal = await gr.json(); currentDetailGoal = goal; populateDetail(goal); }
     }
-    if (d.newBadges?.length) setTimeout(() => showBadge(d.newBadges[0]), 1200);
-    _reportOfensivaDaily();
-  } else { showToast(d.error, 'error'); }
+  }
 }
 
 async function undoSubCheckin(goalId, subId) {
