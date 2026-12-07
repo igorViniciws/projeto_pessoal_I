@@ -221,9 +221,8 @@ function checkOfensivaStatus(data, clientToday) {
     if (!o.frozenSince) {
       o.frozenSince = yday;
     } else {
-      // quebra se já estava frozen há pelo menos 1 dia (2 dias consecutivos sem completar)
-      const frozenDays = Math.floor((new Date(yday) - new Date(o.frozenSince)) / 86400000);
-      if (frozenDays >= 1) {
+      // quebra só se frozenSince é anterior a ontem (2º dia consecutivo sem completar)
+      if (o.frozenSince < yday) {
         o.active = false;
         o.brokenAt = today;
         o.brokenReason = !dailyDoneYday
@@ -517,6 +516,15 @@ app.post('/api/goals/:id/subcategories/:subId/checkin', async (req, res) => {
     const newBadges = checkBadges(goal);
     await saveGoal(goal);
     res.json({ streak, longestStreak: sub.longestStreak, parentStreak: calcStreak(goal.checkIns), newBadges });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/ofensiva/debug', async (req, res) => {
+  try {
+    const o = await getConfig('ofensiva');
+    const dailyLog = await getConfig('ofensivaDailyLog') || {};
+    const clientToday = req.query.date || null;
+    res.json({ ofensiva: o, dailyLog, clientToday, serverUtc: new Date().toISOString().split('T')[0] });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
