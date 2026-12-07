@@ -3813,8 +3813,11 @@ let _udLoaded = false;
 async function _udLoad() {
   if (_udLoaded) return;
   try {
-    const r = await fetch('/api/userdata');
-    if (r.ok) {
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 5000);
+    const r = await fetch('/api/userdata', { signal: ctrl.signal }).catch(() => null);
+    clearTimeout(timeout);
+    if (r && r.ok) {
       const d = await r.json();
       Object.assign(_udCache, d);
       // migra localStorage antigo para servidor se servidor estiver vazio
