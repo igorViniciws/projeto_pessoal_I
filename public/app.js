@@ -3770,7 +3770,7 @@ document.querySelectorAll('.bnav-btn').forEach(btn => {
       el.style.display = show ? '' : 'none';
       if (show) { el.style.animation = 'none'; el.offsetHeight; el.style.animation = 'tabSlide .22s ease both'; }
     });
-    if (tab === 'check') { _udLoad().then(() => renderCheckDaily()); }
+    if (tab === 'check') { _udLoad().then(() => { renderCheckDaily(); }); }
     if (tab === 'sos') initSos();
     if (tab === 'dash') renderDashboard();
     // FAB muda conforme a aba
@@ -4329,6 +4329,7 @@ function openCategoryPicker() {
 
 // Verifica se um item de categoria está concluído hoje
 function isItemDone(cat, it, data) {
+  if (data['__cat_' + cat.name]) return true;
   if (it.type === 'water') return (data[it.id]||0) >= (it.goal||2500);
   if (cat.type === 'food')  return (data['kcal_'+it.id]||0) > 0;
   if (cat.type === 'sleep') return getGroupValue(cat.name) > 0;
