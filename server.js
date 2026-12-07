@@ -170,7 +170,6 @@ function checkOfensivaStatus(data, clientToday) {
   const o = data.ofensiva;
   if (!o || !o.active) return;
   const today = clientToday || new Date().toISOString().split('T')[0];
-  if (o.lastChecked === today) return;
   o.lastChecked = today;
 
   const startDay = (o.startDate || '').split('T')[0];
@@ -192,11 +191,11 @@ function checkOfensivaStatus(data, clientToday) {
     return;
   }
 
-  // Condição 1: check-in diário (alimentação, sono...) — salvo pelo cliente via /api/ofensiva/daily
+  // Condição 1: check-in diário (alimentação, sono...) concluído ontem
   const dailyLog = data.dailyLog || {};
-  const dailyDoneYday = dailyLog[yday]?.dailyDone === true; // se não reportado, penaliza
+  const dailyDoneYday = dailyLog[yday]?.dailyDone === true;
 
-  // Condição 2: pelo menos 1 categoria/subcategoria devida e feita ontem
+  // Condição 2: todos os cards devidos feitos ontem
   const dueGoals = goals.filter(g => {
     const subs = g.subcategories || [];
     if (subs.length > 0) {
@@ -222,13 +221,14 @@ function checkOfensivaStatus(data, clientToday) {
     if (!o.frozenSince) {
       o.frozenSince = yday;
     } else {
-      const frozenDays = Math.floor((new Date(today) - new Date(o.frozenSince)) / 86400000);
+      // quebra se já estava frozen há pelo menos 1 dia (2 dias consecutivos sem completar)
+      const frozenDays = Math.floor((new Date(yday) - new Date(o.frozenSince)) / 86400000);
       if (frozenDays >= 1) {
         o.active = false;
         o.brokenAt = today;
         o.brokenReason = !dailyDoneYday
           ? 'Não completou o check-in diário'
-          : 'Não fez nenhuma categoria/subcategoria devida';
+          : 'Não fez todos os cards devidos';
       }
     }
   }
