@@ -212,7 +212,7 @@ function checkOfensivaStatus(data, clientToday) {
     return freqDueOn(freq, yday);
   });
 
-  const hasGoalCheckinYday = dueGoals.length === 0 || dueGoals.some(g => goalDueAndDone(g, yday));
+  const hasGoalCheckinYday = dueGoals.length === 0 || dueGoals.every(g => goalDueAndDone(g, yday));
 
   const dayOk = dailyDoneYday && hasGoalCheckinYday;
 
