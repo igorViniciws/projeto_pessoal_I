@@ -1058,4 +1058,13 @@ app.post('/api/chat/clear', async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.listen(PORT, () => console.log(`\n🔥 IGNITE em http://localhost:${PORT}\n`));
+app.listen(PORT, () => {
+  console.log(`\n🔥 IGNITE em http://localhost:${PORT}\n`);
+  // Keep-alive: evita que o Render (plano free) durma o serviço
+  if (process.env.RENDER_EXTERNAL_URL) {
+    const url = `${process.env.RENDER_EXTERNAL_URL}/api/goals`;
+    setInterval(() => {
+      fetch(url).catch(() => {});
+    }, 14 * 60 * 1000); // a cada 14 minutos
+  }
+});
