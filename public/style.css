@@ -514,8 +514,9 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 }
 @keyframes timerPulse { 0%,100% { opacity:1; } 50% { opacity:.65; } }
 
+.timer-backdrop { position: fixed; inset: 0; z-index: 19998; }
 .timer-popup {
-  position: absolute; z-index: 9000;
+  position: fixed; z-index: 19999; pointer-events: all;
   background: #1a1a26; border: 1px solid rgba(255,255,255,.12);
   border-radius: 14px; padding: 16px; min-width: 220px;
   box-shadow: 0 8px 32px rgba(0,0,0,.6);

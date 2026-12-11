@@ -1569,6 +1569,14 @@ function openTimer(goalId, subId, label, anchorEl) {
   ];
   let selectedMin = existing ? Math.round(existing.remaining / 60) : null;
 
+  // backdrop transparente para fechar ao tocar fora
+  const backdrop = document.createElement('div');
+  backdrop.className = 'timer-backdrop';
+  document.body.appendChild(backdrop);
+  const closeAll = () => { popup.remove(); backdrop.remove(); };
+  backdrop.addEventListener('click', closeAll);
+  backdrop.addEventListener('touchend', e => { e.preventDefault(); closeAll(); });
+
   const popup = document.createElement('div');
   popup.className = 'timer-popup';
 
@@ -1631,25 +1639,23 @@ function openTimer(goalId, subId, label, anchorEl) {
     attachTimeInput(popup.querySelector(`#tp-custom-${key}`), () => {});
 
     // Fechar
-    popup.querySelector('[data-action="close"]')?.addEventListener('click', e => { e.stopPropagation(); popup.remove(); });
-    popup.querySelector('[data-action="close"]')?.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); popup.remove(); });
+    const closeBtn = popup.querySelector('[data-action="close"]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', e => { e.stopPropagation(); closeAll(); });
+      closeBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); closeAll(); });
+    }
 
     // Parar
     const stopBtn = popup.querySelector('[data-action="stop"]');
     if (stopBtn) {
-      stopBtn.addEventListener('click', e => { e.stopPropagation(); stopTimer(key); popup.remove(); });
-      stopBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); stopTimer(key); popup.remove(); });
+      stopBtn.addEventListener('click', e => { e.stopPropagation(); stopTimer(key); closeAll(); });
+      stopBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); stopTimer(key); closeAll(); });
     }
 
     // Reiniciar — reinicia com o mesmo tempo original
     const restartBtn = popup.querySelector('[data-action="restart"]');
     if (restartBtn) {
-      const doRestart = () => {
-        const orig = _timers[key]?.original || existing?.original || 25 * 60;
-        stopTimer(key);
-        startTimer(key, goalId, subId, label, orig);
-        popup.remove();
-      };
+      const doRestart = () => { const orig = _timers[key]?.original || existing?.original || 25*60; stopTimer(key); startTimer(key, goalId, subId, label, orig); closeAll(); };
       restartBtn.addEventListener('click', e => { e.stopPropagation(); doRestart(); });
       restartBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); doRestart(); });
     }
@@ -1658,18 +1664,6 @@ function openTimer(goalId, subId, label, anchorEl) {
   attachEvents();
 
   // Fecha ao clicar/tocar fora
-  setTimeout(() => {
-    function outsideClick(e) {
-      if (!popup.isConnected) { document.removeEventListener('click', outsideClick, true); return; }
-      const path = e.composedPath ? e.composedPath() : [];
-      const inside = popup.contains(e.target) || path.some(el => el === popup) || e.target === anchorEl || path.some(el => el === anchorEl);
-      if (!inside) {
-        popup.remove();
-        document.removeEventListener('click', outsideClick, true);
-      }
-    }
-    document.addEventListener('click', outsideClick, true);
-  }, 400);
 }
 
 function startTimer(key, goalId, subId, label, seconds, restored = false) {
