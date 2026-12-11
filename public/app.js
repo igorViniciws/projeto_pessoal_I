@@ -1575,25 +1575,32 @@ function openTimer(goalId, subId, label) {
 
   if (existing) {
     const r = _timers[key]?.remaining ?? existing.remaining;
+    const isPaused = existing.paused === true;
     overlay.innerHTML = `
       <div class="timer-modal-sheet">
         <div class="timer-modal-header">
-          <span>⏱ ${label}</span>
+          <span>⏱ ${label}${isPaused ? ' <span class="timer-paused-badge">pausado</span>' : ''}</span>
           <button class="timer-modal-close">✕</button>
         </div>
         <div class="timer-modal-display" id="tp-display-${key}">${fmtTimerHours(r)}</div>
         <div class="timer-modal-actions">
-          <button class="timer-modal-btn timer-modal-stop">■ Parar</button>
+          ${isPaused
+            ? `<button class="timer-modal-btn timer-modal-resume">▶ Continuar</button>`
+            : `<button class="timer-modal-btn timer-modal-stop">⏸ Pausar</button>`
+          }
           <button class="timer-modal-btn timer-modal-restart">↻ Reiniciar</button>
+          <button class="timer-modal-btn timer-modal-cancel">✕ Cancelar</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
     overlay.querySelector('.timer-modal-close').addEventListener('click', closeAll);
-    overlay.querySelector('.timer-modal-stop').addEventListener('click', () => { stopTimer(key); closeAll(); });
-    overlay.querySelector('.timer-modal-restart').addEventListener('click', () => {
+    overlay.querySelector('.timer-modal-restart')?.addEventListener('click', () => {
       const orig = _timers[key]?.original || existing?.original || 25*60;
       stopTimer(key); startTimer(key, goalId, subId, label, orig); closeAll();
     });
+    overlay.querySelector('.timer-modal-cancel')?.addEventListener('click', () => { stopTimer(key); closeAll(); });
+    overlay.querySelector('.timer-modal-stop')?.addEventListener('click', () => { pauseTimer(key); closeAll(); });
+    overlay.querySelector('.timer-modal-resume')?.addEventListener('click', () => { resumeTimer(key); closeAll(); });
   } else {
     overlay.innerHTML = `
       <div class="timer-modal-sheet">
@@ -1659,6 +1666,35 @@ function stopTimer(key) {
   clearInterval(_timers[key].interval);
   delete _timers[key];
   updateTimerBtn(key, null);
+}
+
+function pauseTimer(key) {
+  if (!_timers[key]) return;
+  SoundFX.timerStop();
+  clearInterval(_timers[key].interval);
+  _timers[key].paused = true;
+  _timers[key].interval = null;
+  _saveTimerLS(key, { endTime: Date.now() + _timers[key].remaining * 1000, original: _timers[key].original, goalId: _timers[key].goalId, subId: _timers[key].subId, label: _timers[key].label, paused: true, remaining: _timers[key].remaining });
+  updateTimerBtn(key, _timers[key].remaining);
+}
+
+function resumeTimer(key) {
+  const t = _timers[key];
+  if (!t || !t.paused) return;
+  t.paused = false;
+  _saveTimerLS(key, { endTime: Date.now() + t.remaining * 1000, original: t.original, goalId: t.goalId, subId: t.subId, label: t.label });
+  t.interval = setInterval(() => {
+    _timers[key].remaining--;
+    updateTimerBtn(key, _timers[key].remaining);
+    if (_timers[key].remaining <= 0) {
+      _clearTimerLS(key);
+      clearInterval(_timers[key].interval);
+      showTimerDone(_timers[key].label);
+      delete _timers[key];
+      updateTimerBtn(key, null);
+    }
+  }, 1000);
+  updateTimerBtn(key, t.remaining);
 }
 
 const _timerSVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>`;
