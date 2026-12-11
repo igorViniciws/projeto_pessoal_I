@@ -807,11 +807,42 @@ function renderOfensivaBanner() {
   });
 }
 
+function _backupGoals(list) {
+  if (!list || list.length === 0) return;
+  try { localStorage.setItem('ignite_goals_backup', JSON.stringify({ ts: Date.now(), goals: list })); } catch {}
+}
+function _restoreGoalsBackup() {
+  try {
+    const b = JSON.parse(localStorage.getItem('ignite_goals_backup') || 'null');
+    return b && b.goals && b.goals.length > 0 ? b : null;
+  } catch { return null; }
+}
+
 async function loadGoals() {
   try {
     await loadGlobalOfensiva();
     const r = await fetch('/api/goals');
     goals = await r.json();
+    if (goals.length > 0) {
+      _backupGoals(goals);
+    } else {
+      const backup = _restoreGoalsBackup();
+      if (backup) {
+        const ago = Math.round((Date.now() - backup.ts) / 60000);
+        const msg = ago < 60 ? `${ago} min atrás` : `${Math.round(ago/60)}h atrás`;
+        showToast(`⚠️ Nenhuma meta no banco. Backup local de ${msg} disponível.`, 'error', 8000);
+        const restoreBtn = document.createElement('button');
+        restoreBtn.textContent = '↩ Restaurar backup';
+        restoreBtn.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#ff6b35;color:#fff;border:none;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.4)';
+        restoreBtn.onclick = async () => {
+          restoreBtn.remove();
+          await fetch('/api/goals/restore', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ goals: backup.goals }) });
+          await loadGoals();
+          showToast('✅ Metas restauradas do backup!', 'success');
+        };
+        document.body.appendChild(restoreBtn);
+      }
+    }
     renderGoals();
     loadStats();
   } catch(e) { showToast('Erro ao carregar metas', 'error'); }
@@ -3745,14 +3776,14 @@ function attachTimeInput(el, onCommit) {
   });
 }
 
-function showToast(msg, type='success') {
+function showToast(msg, type='success', duration=3000) {
   const e = document.querySelector('.toast');
   if (e) e.remove();
   const t = document.createElement('div');
   t.className = `toast ${type}`;
   t.textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3000);
+  setTimeout(() => t.remove(), duration);
   if (type === 'error') SoundFX.error();
   else if (type === 'fire' || type === 'success') SoundFX.success();
 }

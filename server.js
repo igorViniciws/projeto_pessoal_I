@@ -300,6 +300,18 @@ app.get('/api/goals/:id', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+app.post('/api/goals/restore', async (req, res) => {
+  const { goals: list } = req.body;
+  if (!Array.isArray(list)) return res.status(400).json({ error: 'goals array required' });
+  try {
+    for (const g of list) {
+      if (!g.id || !g.title) continue;
+      await saveGoal({ ...g, user_id: undefined });
+    }
+    res.json({ ok: true, count: list.length });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/goals', async (req, res) => {
   const { title, category, why, deadline, customCategory, duration } = req.body;
   if (!title || !category || !why) return res.status(400).json({ error: 'Campos obrigatórios faltando.' });
