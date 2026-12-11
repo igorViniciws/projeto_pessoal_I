@@ -875,7 +875,7 @@ function bindCardEvents() {
   document.querySelectorAll('.btn-view-detail').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openDetail(b.dataset.id); }));
   document.querySelectorAll('.btn-card-timer').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
-    openTimer(b.dataset.goalid, b.dataset.subid || null, b.dataset.label, b);
+    openTimer(b.dataset.goalid, b.dataset.subid || null, b.dataset.label);
   }));
   document.querySelectorAll('.goal-card').forEach(card => card.addEventListener('click', () => openDetail(card.dataset.id)));
 }
@@ -1553,12 +1553,11 @@ function fmtExerciseTimer(seconds) {
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 
-function openTimer(goalId, subId, label, anchorEl) {
+function openTimer(goalId, subId, label) {
   const key = timerKey(goalId, subId);
-  document.querySelectorAll('.timer-popup').forEach(p => p.remove());
+  document.querySelectorAll('.timer-modal-overlay').forEach(p => p.remove());
 
   const existing = _timers[key];
-  // Presets em horas (valor em minutos internamente)
   const presets = [
     { label: '30min', min: 30 },
     { label: '1h',    min: 60 },
@@ -1569,101 +1568,65 @@ function openTimer(goalId, subId, label, anchorEl) {
   ];
   let selectedMin = existing ? Math.round(existing.remaining / 60) : null;
 
-  // backdrop transparente para fechar ao tocar fora
-  const backdrop = document.createElement('div');
-  backdrop.className = 'timer-backdrop';
-  document.body.appendChild(backdrop);
-  const closeAll = () => { popup.remove(); backdrop.remove(); };
-  backdrop.addEventListener('click', closeAll);
-  backdrop.addEventListener('touchend', e => { e.preventDefault(); closeAll(); });
+  const overlay = document.createElement('div');
+  overlay.className = 'timer-modal-overlay';
 
-  const popup = document.createElement('div');
-  popup.className = 'timer-popup';
+  const closeAll = () => overlay.remove();
 
-  function buildHTML() {
-    if (existing) {
-      const r = _timers[key]?.remaining ?? existing.remaining;
-      return `
-        <div class="tp-label">⏱ ${label}<button class="tp-close" data-action="close" style="float:right;background:none;border:none;color:rgba(255,255,255,.4);font-size:16px;cursor:pointer;line-height:1;padding:0 2px;">✕</button></div>
-        <div class="tp-running" id="tp-display-${key}">${fmtTimerHours(r)}</div>
-        <div class="tp-actions">
-          <button class="tp-btn tp-stop" data-action="stop">■ Parar</button>
-          <button class="tp-btn tp-restart" data-action="restart">↻ Reiniciar</button>
-        </div>`;
-    }
-    return `
-      <div class="tp-label">Temporizador · ${label}</div>
-      <div class="tp-presets">${presets.map(p=>`<button class="tp-preset${selectedMin===p.min?' tp-preset-active':''}" data-min="${p.min}">${p.label}</button>`).join('')}</div>
-      <div class="tp-custom-row">
-        <input class="tp-custom-input" id="tp-custom-${key}" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (ex: 1:30)" value="${selectedMin ? (Math.floor(selectedMin/60) + ':' + String(selectedMin%60).padStart(2,'0')) : ''}">
-        <button class="tp-start">▶ Iniciar</button>
+  if (existing) {
+    const r = _timers[key]?.remaining ?? existing.remaining;
+    overlay.innerHTML = `
+      <div class="timer-modal-sheet">
+        <div class="timer-modal-header">
+          <span>⏱ ${label}</span>
+          <button class="timer-modal-close">✕</button>
+        </div>
+        <div class="timer-modal-display" id="tp-display-${key}">${fmtTimerHours(r)}</div>
+        <div class="timer-modal-actions">
+          <button class="timer-modal-btn timer-modal-stop">■ Parar</button>
+          <button class="timer-modal-btn timer-modal-restart">↻ Reiniciar</button>
+        </div>
       </div>`;
-  }
-
-  popup.innerHTML = buildHTML();
-  document.body.appendChild(popup);
-
-  // Posiciona: sempre visível na tela
-  const rect = anchorEl.getBoundingClientRect();
-  popup.style.position = 'fixed';
-  const popW = 230;
-  let left = rect.left;
-  if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
-  if (left < 8) left = 8;
-  let top = rect.bottom + 6;
-  if (top + 240 > window.innerHeight) top = rect.top - 240;
-  popup.style.left = left + 'px';
-  popup.style.top = top + 'px';
-
-  function attachEvents() {
-    // Presets — clique seleciona E já inicia
-    popup.querySelectorAll('.tp-preset').forEach(b => {
-      b.addEventListener('click', e => {
-        e.stopPropagation();
+    document.body.appendChild(overlay);
+    overlay.querySelector('.timer-modal-close').addEventListener('click', closeAll);
+    overlay.querySelector('.timer-modal-stop').addEventListener('click', () => { stopTimer(key); closeAll(); });
+    overlay.querySelector('.timer-modal-restart').addEventListener('click', () => {
+      const orig = _timers[key]?.original || existing?.original || 25*60;
+      stopTimer(key); startTimer(key, goalId, subId, label, orig); closeAll();
+    });
+  } else {
+    overlay.innerHTML = `
+      <div class="timer-modal-sheet">
+        <div class="timer-modal-header">
+          <span>Temporizador · ${label}</span>
+          <button class="timer-modal-close">✕</button>
+        </div>
+        <div class="timer-modal-presets">${presets.map(p=>`<button class="timer-modal-preset" data-min="${p.min}">${p.label}</button>`).join('')}</div>
+        <div class="timer-modal-custom-row">
+          <input class="timer-modal-custom-input" id="tp-custom-${key}" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (ex: 1:30)">
+          <button class="timer-modal-btn timer-modal-start">▶ Iniciar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('.timer-modal-close').addEventListener('click', closeAll);
+    overlay.querySelectorAll('.timer-modal-preset').forEach(b => {
+      b.addEventListener('click', () => {
         selectedMin = parseInt(b.dataset.min);
         startTimer(key, goalId, subId, label, selectedMin * 60);
-        popup.remove();
+        closeAll();
       });
     });
-
-    // Iniciar com input personalizado (HH:MM)
-    popup.querySelector('.tp-start')?.addEventListener('click', e => {
-      e.stopPropagation();
-      const inp = popup.querySelector(`#tp-custom-${key}`);
+    overlay.querySelector('.timer-modal-start').addEventListener('click', () => {
+      const inp = overlay.querySelector(`#tp-custom-${key}`);
       const { h, m } = parseTimeStr(inp?.value || '');
       const totalSec = h * 3600 + m * 60 || (selectedMin ? selectedMin * 60 : 3600);
       startTimer(key, goalId, subId, label, totalSec);
-      popup.remove();
+      closeAll();
     });
-    // Máscara HH:MM no input personalizado
-    attachTimeInput(popup.querySelector(`#tp-custom-${key}`), () => {});
-
-    // Fechar
-    const closeBtn = popup.querySelector('[data-action="close"]');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', e => { e.stopPropagation(); closeAll(); });
-      closeBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); closeAll(); });
-    }
-
-    // Parar
-    const stopBtn = popup.querySelector('[data-action="stop"]');
-    if (stopBtn) {
-      stopBtn.addEventListener('click', e => { e.stopPropagation(); stopTimer(key); closeAll(); });
-      stopBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); stopTimer(key); closeAll(); });
-    }
-
-    // Reiniciar — reinicia com o mesmo tempo original
-    const restartBtn = popup.querySelector('[data-action="restart"]');
-    if (restartBtn) {
-      const doRestart = () => { const orig = _timers[key]?.original || existing?.original || 25*60; stopTimer(key); startTimer(key, goalId, subId, label, orig); closeAll(); };
-      restartBtn.addEventListener('click', e => { e.stopPropagation(); doRestart(); });
-      restartBtn.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); doRestart(); });
-    }
+    attachTimeInput(overlay.querySelector(`#tp-custom-${key}`), () => {});
   }
 
-  attachEvents();
-
-  // Fecha ao clicar/tocar fora
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeAll(); });
 }
 
 function startTimer(key, goalId, subId, label, seconds, restored = false) {
@@ -1799,7 +1762,7 @@ function renderSubs(goal) {
   grid.querySelectorAll('.sub-card-del').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteSub(goal.id, b.dataset.subid); }));
   grid.querySelectorAll('.sub-timer-btn').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
-    openTimer(b.dataset.goalid, b.dataset.subid, b.dataset.label, b);
+    openTimer(b.dataset.goalid, b.dataset.subid, b.dataset.label);
   }));
   grid.querySelectorAll('.sub-card').forEach(card => card.addEventListener('click', e => {
     if (e.target.closest('button')) return;

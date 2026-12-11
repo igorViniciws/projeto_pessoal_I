@@ -514,30 +514,35 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 }
 @keyframes timerPulse { 0%,100% { opacity:1; } 50% { opacity:.65; } }
 
-.timer-backdrop { position: fixed; inset: 0; z-index: 19998; }
-.timer-popup {
-  position: fixed; z-index: 19999; pointer-events: all;
+.timer-modal-overlay {
+  position: fixed; inset: 0; z-index: 20000;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(6px);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.timer-modal-sheet {
+  width: 100%; max-width: 480px;
   background: #1a1a26; border: 1px solid rgba(255,255,255,.12);
-  border-radius: 14px; padding: 16px; min-width: 220px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.6);
+  border-radius: 20px 20px 0 0; padding: 24px 20px 32px;
   animation: fadeSlideUp .2s ease both;
 }
-.tp-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.4); margin-bottom: 10px; letter-spacing: .5px; text-transform: uppercase; }
-.tp-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.tp-preset { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: rgba(255,255,255,.7); font-size: 12px; font-weight: 700; padding: 5px 10px; cursor: pointer; transition: all .15s; }
-.tp-preset:hover { background: rgba(255,107,0,.2); border-color: rgba(255,107,0,.4); color: #ff9500; }
-.tp-preset.tp-preset-active { background: rgba(255,107,0,.25); border-color: #ff9500; color: #ff9500; }
-.tp-custom-row { display: flex; gap: 8px; align-items: center; }
-.tp-custom-input { flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: #fff; font-size: 13px; font-weight: 600; padding: 6px 10px; min-width: 0; }
-.tp-custom-input:focus { outline: none; border-color: rgba(255,107,0,.5); }
-.tp-start { background: linear-gradient(135deg,#ef4444,#ff6b00); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 800; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
-.tp-actions { display: flex; gap: 8px; margin-top: 8px; }
-.tp-btn { flex: 1; border-radius: 8px; font-size: 12px; font-weight: 700; padding: 8px; cursor: pointer; transition: background .15s; }
-.tp-stop { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
-.tp-stop:hover { background: rgba(239,68,68,.3); }
-.tp-restart { background: rgba(255,149,0,.12); border: 1px solid rgba(255,149,0,.3); color: #ff9500; }
-.tp-restart:hover { background: rgba(255,149,0,.25); }
-.tp-running { font-size: 42px; font-weight: 900; color: #ff9500; text-align: center; letter-spacing: 3px; padding: 10px 0 4px; font-variant-numeric: tabular-nums; animation: timerPulse 1s ease-in-out infinite; }
+.timer-modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.timer-modal-header span { font-size: 15px; font-weight: 700; color: rgba(255,255,255,.7); }
+.timer-modal-close { background: none; border: none; color: rgba(255,255,255,.4); font-size: 20px; cursor: pointer; padding: 4px 8px; line-height: 1; border-radius: 8px; }
+.timer-modal-close:active { background: rgba(255,255,255,.1); }
+.timer-modal-display { font-size: 56px; font-weight: 900; color: #ff9500; text-align: center; letter-spacing: 4px; padding: 8px 0 16px; font-variant-numeric: tabular-nums; animation: timerPulse 1s ease-in-out infinite; }
+.timer-modal-actions { display: flex; gap: 12px; }
+.timer-modal-btn { flex: 1; border-radius: 12px; font-size: 15px; font-weight: 700; padding: 14px; cursor: pointer; transition: background .15s; border: none; }
+.timer-modal-stop { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
+.timer-modal-stop:active { background: rgba(239,68,68,.35); }
+.timer-modal-restart { background: rgba(255,149,0,.12); border: 1px solid rgba(255,149,0,.3); color: #ff9500; }
+.timer-modal-restart:active { background: rgba(255,149,0,.3); }
+.timer-modal-start { background: linear-gradient(135deg,#ef4444,#ff6b00); border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 800; padding: 14px 20px; cursor: pointer; white-space: nowrap; }
+.timer-modal-presets { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.timer-modal-preset { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: rgba(255,255,255,.7); font-size: 14px; font-weight: 700; padding: 10px 16px; cursor: pointer; transition: all .15s; }
+.timer-modal-preset:active { background: rgba(255,107,0,.3); border-color: #ff9500; color: #ff9500; }
+.timer-modal-custom-row { display: flex; gap: 10px; align-items: center; }
+.timer-modal-custom-input { flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #fff; font-size: 15px; font-weight: 600; padding: 12px 14px; min-width: 0; }
+.timer-modal-custom-input:focus { outline: none; border-color: rgba(255,107,0,.5); }
 
 .timer-done-toast {
   position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
