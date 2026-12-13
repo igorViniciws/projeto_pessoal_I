@@ -3312,12 +3312,14 @@ function calOutsideClick(e) {
     return;
   }
   const inner = pop.querySelector('.cal-inner');
-  const path = e.composedPath ? e.composedPath() : [];
-  const insideInner = inner && (
-    inner.contains(e.target) ||
-    path.some(el => el === inner || el === pop)
-  );
-  if (!insideInner) closeCalendar();
+  if (!inner) return;
+  // Usa getBoundingClientRect para verificar se o toque foi dentro do inner
+  const touch = e.changedTouches ? e.changedTouches[0] : null;
+  const x = touch ? touch.clientX : (e.clientX || 0);
+  const y = touch ? touch.clientY : (e.clientY || 0);
+  const rect = inner.getBoundingClientRect();
+  const insideInner = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  if (!insideInner) { e.stopPropagation(); closeCalendar(); }
 }
 function renderCalendar() {
   const year = _calDate.getFullYear();
