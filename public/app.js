@@ -2366,6 +2366,9 @@ function openSubEditModal(goalId, subId) {
       if (s2 && e2) {
         this.textContent = `📅 ${formatCalDate(s2)} → ${formatCalDate(e2)}`;
         this.classList.add('datepicker-btn-active');
+      } else if (s2) {
+        this.textContent = `📅 Início: ${formatCalDate(s2)}`;
+        this.classList.add('datepicker-btn-active');
       } else {
         this.textContent = '📅 Selecionar período';
         this.classList.remove('datepicker-btn-active');
@@ -3387,7 +3390,7 @@ function renderCalendar() {
   const saveBtn = document.getElementById('calSaveBtn');
   if (saveBtn) {
     if (_calRangeMode) {
-      saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
+      saveBtn.style.display = _calRangeStart ? 'inline-flex' : 'none';
       saveBtn.textContent = 'Confirmar';
     }
   }
@@ -3436,7 +3439,7 @@ function openRangeCalendar(startVal, endVal, _anchorEl, onSave) {
   const pop = document.getElementById('calPopup');
   pop.style.display = 'flex';
   const saveBtn = document.getElementById('calSaveBtn');
-  saveBtn.style.display = (_calRangeStart && _calRangeEnd) ? 'inline-flex' : 'none';
+  saveBtn.style.display = _calRangeStart ? 'inline-flex' : 'none';
   saveBtn.textContent = 'Confirmar';
   renderCalendar();
   _attachCalOutside();
@@ -3478,11 +3481,15 @@ document.getElementById('calClearBtn').addEventListener('click', e => {
 });
 document.getElementById('calSaveBtn').addEventListener('click', e => {
   e.stopPropagation();
-  if (_calRangeMode && _calRangeStart && _calRangeEnd) {
-    // garante ordem cronológica
-    const s = _calRangeStart <= _calRangeEnd ? _calRangeStart : _calRangeEnd;
-    const en = _calRangeStart <= _calRangeEnd ? _calRangeEnd : _calRangeStart;
-    if (_calRangeOnSave) _calRangeOnSave(s, en);
+  if (_calRangeMode && _calRangeStart) {
+    if (_calRangeStart && _calRangeEnd) {
+      // garante ordem cronológica
+      const s = _calRangeStart <= _calRangeEnd ? _calRangeStart : _calRangeEnd;
+      const en = _calRangeStart <= _calRangeEnd ? _calRangeEnd : _calRangeStart;
+      if (_calRangeOnSave) _calRangeOnSave(s, en);
+    } else {
+      if (_calRangeOnSave) _calRangeOnSave(_calRangeStart, null);
+    }
   }
   closeCalendar();
   document.getElementById('calSaveBtn').style.display = 'none';
