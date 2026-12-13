@@ -4585,6 +4585,46 @@ function renderCheckDaily() {
     card.classList.add('cat-card-anim');
     grid.appendChild(card);
   });
+
+  renderCheckHistory();
+}
+
+function renderCheckHistory() {
+  const el = document.getElementById('checkHistory');
+  if (!el) return;
+  const all = _udCache.checkData || {};
+  const todayStr = today();
+  const days = Object.keys(all).filter(d => d !== todayStr).sort().reverse().slice(0, 30);
+  if (!days.length) { el.innerHTML = ''; return; }
+
+  const rows = days.map(d => {
+    const data = all[d];
+    const active = loadActiveCategories();
+    let done = 0, total = 0;
+    active.forEach(name => {
+      const cat = allCategories().find(c => c.name === name);
+      if (!cat) return;
+      cat.items.forEach(it => { total++; if (isItemDone(cat, it, data)) done++; });
+    });
+    const pct = total > 0 ? Math.round(done / total * 100) : 0;
+    const [y, m, dy] = d.split('-');
+    const label = `${dy}/${m}/${y}`;
+    const color = pct === 100 ? '#4ade80' : pct >= 50 ? '#ff9500' : 'rgba(255,255,255,.3)';
+    return `
+      <div class="ch-row">
+        <span class="ch-date">${label}</span>
+        <div class="ch-bar-wrap">
+          <div class="ch-bar-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <span class="ch-pct" style="color:${color}">${done}/${total}</span>
+      </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="ch-section">
+      <div class="ch-title">📅 Histórico</div>
+      ${rows}
+    </div>`;
 }
 
 function openDeleteCategoryPopup(name) {
@@ -5835,11 +5875,11 @@ async function renderDashboard() {
   <div class="dash-kpis">
     <div class="dash-kpi">
       <div class="dash-kpi-val">${doneToday}/${goals.length}</div>
-      <div class="dash-kpi-label">Hoje</div>
+      <div class="dash-kpi-label">Metas hoje</div>
     </div>
-    <div class="dash-kpi">
-      <div class="dash-kpi-val">${avgStreak}d</div>
-      <div class="dash-kpi-label">Streak médio</div>
+    <div class="dash-kpi" id="dashCheckKpi">
+      <div class="dash-kpi-val" id="dashCheckVal">—</div>
+      <div class="dash-kpi-label">Check diário</div>
     </div>
     <div class="dash-kpi">
       <div class="dash-kpi-val">${bestStreak}d</div>
@@ -5924,6 +5964,18 @@ async function renderDashboard() {
   `;
 
   el.innerHTML = html;
+
+  // Popula progresso do check-in diário
+  const _active = loadActiveCategories();
+  const _data = loadCheckData();
+  let _done = 0, _total = 0;
+  _active.forEach(name => {
+    const cat = allCategories().find(c => c.name === name);
+    if (!cat) return;
+    cat.items.forEach(it => { _total++; if (isItemDone(cat, it, _data)) _done++; });
+  });
+  const kpiEl = document.getElementById('dashCheckVal');
+  if (kpiEl) kpiEl.textContent = _total > 0 ? `${_done}/${_total}` : '—';
 }
 
 // ---- Init ----
