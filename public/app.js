@@ -4949,7 +4949,7 @@ function openCategoryDetail(name) {
       return `<div class="cd-check-row${checked?' cd-checked':''}" data-id="${it.id}" style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
         <span style="font-size:20px">${it.icon}</span>
         <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.9)':'rgba(255,255,255,.6)'}">${it.label}</span>
-        <button class="cd-del-item" data-itemid="${it.id}" style="background:none;border:none;color:rgba(255,255,255,.18);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1;flex-shrink:0;" title="Remover item">−</button>
+        ${!PRESET_CATEGORIES.find(p => p.name === name) ? `<button class="cd-del-item" data-itemid="${it.id}" style="background:none;border:none;color:rgba(255,255,255,.18);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1;flex-shrink:0;" title="Remover item">−</button>` : ''}
         <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${checked?'#4ade80':'rgba(255,255,255,.2)'};background:${checked?'#4ade8022':'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">${checked?'✔':''}</div>
       </div>`;
     }).join('');
@@ -4971,7 +4971,7 @@ function openCategoryDetail(name) {
             <input id="cdNewItemLabel" placeholder="Nome do item (ex: Manhã)" style="flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;">
             <button id="cdNewItemSave" style="background:${cat.color};border:none;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:13px;">+</button>
           </div>
-          <button id="cdAddItemBtn" style="margin-top:14px;width:100%;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.15);color:rgba(255,255,255,.4);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;">+ Adicionar item</button>
+          ${!PRESET_CATEGORIES.find(p => p.name === name) ? `<button id="cdAddItemBtn" style="margin-top:14px;width:100%;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.15);color:rgba(255,255,255,.4);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;">+ Adicionar item</button>` : ''}
         </div>
       </div>`;
   }
