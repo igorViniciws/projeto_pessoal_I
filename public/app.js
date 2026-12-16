@@ -4899,6 +4899,7 @@ function openCategoryDetail(name) {
       return `<div class="cd-check-row${checked?' cd-checked':''}" data-id="${it.id}" style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
         <span style="font-size:20px">${it.icon}</span>
         <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.9)':'rgba(255,255,255,.6)'}">${it.label}</span>
+        <button class="cd-del-item" data-itemid="${it.id}" style="background:none;border:none;color:rgba(255,255,255,.18);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1;flex-shrink:0;" title="Remover item">−</button>
         <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${checked?'#4ade80':'rgba(255,255,255,.2)'};background:${checked?'#4ade8022':'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">${checked?'✔':''}</div>
       </div>`;
     }).join('');
@@ -4915,8 +4916,31 @@ function openCategoryDetail(name) {
         <div style="padding:0 20px;">
           ${widgetHtml}
           ${checkRowsHtml ? `<div style="margin-top:4px">${checkRowsHtml}</div>` : ''}
+          <div id="cdAddItemRow" style="margin-top:12px;display:none;gap:8px;align-items:center;">
+            <input id="cdNewItemEmoji" maxlength="4" placeholder="✅" style="width:42px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px;font-size:18px;">
+            <input id="cdNewItemLabel" placeholder="Nome do item (ex: Manhã)" style="flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;">
+            <button id="cdNewItemSave" style="background:${cat.color};border:none;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:13px;">+</button>
+          </div>
+          <button id="cdAddItemBtn" style="margin-top:14px;width:100%;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.15);color:rgba(255,255,255,.4);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;">+ Adicionar item</button>
         </div>
       </div>`;
+  }
+
+  function addItemToCat(icon, label) {
+    const newItem = { id: Date.now().toString(36), icon: icon || '✅', label, type: 'check' };
+    const customs = loadCustomCategories();
+    const idx = customs.findIndex(c => c.name === name);
+    if (idx >= 0) {
+      customs[idx].items = [...(customs[idx].items || []), newItem];
+      saveCustomCategories(customs);
+    } else {
+      // categoria preset — clona como custom com o novo item
+      const clone = { ...cat, items: [...cat.items, newItem] };
+      customs.push(clone);
+      saveCustomCategories(customs);
+    }
+    rerender();
+    renderCheckDaily();
   }
 
   // overlay backdrop — uma vez só, fora de attachEvents para não duplicar
@@ -4924,6 +4948,26 @@ function openCategoryDetail(name) {
 
   function attachEvents() {
     document.getElementById('cdClose')?.addEventListener('click', () => { overlay.remove(); });
+
+    // Adicionar item à categoria
+    document.getElementById('cdAddItemBtn')?.addEventListener('click', () => {
+      const row = document.getElementById('cdAddItemRow');
+      if (row) { row.style.display = 'flex'; document.getElementById('cdNewItemLabel')?.focus(); }
+      document.getElementById('cdAddItemBtn').style.display = 'none';
+    });
+    document.getElementById('cdNewItemSave')?.addEventListener('click', () => {
+      const icon = document.getElementById('cdNewItemEmoji')?.value.trim() || '✅';
+      const label = document.getElementById('cdNewItemLabel')?.value.trim();
+      if (!label) return;
+      addItemToCat(icon, label);
+    });
+    document.getElementById('cdNewItemLabel')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const icon = document.getElementById('cdNewItemEmoji')?.value.trim() || '✅';
+        const label = document.getElementById('cdNewItemLabel')?.value.trim();
+        if (label) addItemToCat(icon, label);
+      }
+    });
 
     // salva meta ao sair do campo (food/exercise/water — sleep tem handler próprio)
     if (cat.type === 'exercise') {
@@ -5168,11 +5212,32 @@ function openCategoryDetail(name) {
 
     // check rows
     overlay.querySelectorAll('.cd-check-row').forEach(row => {
-      row.addEventListener('click', () => {
+      row.addEventListener('click', e => {
+        if (e.target.closest('.cd-del-item')) return;
         const id = row.dataset.id;
         const d2 = loadCheckData();
         d2[id] = d2[id] ? 0 : 1;
         saveCheckData(d2);
+        rerender();
+        renderCheckDaily();
+      });
+    });
+
+    overlay.querySelectorAll('.cd-del-item').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const itemId = btn.dataset.itemid;
+        const customs = loadCustomCategories();
+        const idx = customs.findIndex(c => c.name === name);
+        if (idx >= 0) {
+          customs[idx].items = customs[idx].items.filter(it => it.id !== itemId);
+          saveCustomCategories(customs);
+        } else {
+          // preset: clona sem o item removido
+          const clone = { ...cat, items: cat.items.filter(it => it.id !== itemId) };
+          customs.push(clone);
+          saveCustomCategories(customs);
+        }
         rerender();
         renderCheckDaily();
       });
