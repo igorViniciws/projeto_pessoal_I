@@ -4805,18 +4805,38 @@ function openCategoryDetail(name) {
     let widgetHtml = '';
     if (cat.type === 'food') {
       const goal = curMeta.goal || 2000;
+      const protGoal = curMeta.protGoal || 110;
       const cur = cat.items.reduce((sum, it) => sum + (curData[`kcal_${it.id}`]||0), 0);
+      const totalProt = cat.items.reduce((sum, it) => sum + (curData[`prot_${it.id}`]||0), 0);
       const pctK = Math.min(100, Math.round((cur/goal)*100));
+      const pctP = Math.min(100, Math.round((totalProt/protGoal)*100));
       const over = cur > goal;
+      const protColor = totalProt >= protGoal ? '#4ade80' : totalProt >= protGoal * 0.7 ? '#ff9500' : '#a78bfa';
       widgetHtml = `
         <div class="cat-detail-widget">
-          <div style="font-size:28px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">🔥 ${cur} <span style="font-size:14px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal} kcal</span></div>
-          <div style="height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:10px 0 4px;">
+          <div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:4px;">
+            <div>
+              <div style="font-size:26px;font-weight:900;color:${cat.color};font-variant-numeric:tabular-nums">🔥 ${cur} <span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.4)">/ ${goal} kcal</span></div>
+            </div>
+            <div style="margin-left:auto;text-align:right;">
+              <div style="font-size:20px;font-weight:800;color:${protColor};font-variant-numeric:tabular-nums">💪 ${totalProt}g <span style="font-size:12px;font-weight:400;color:rgba(255,255,255,.35)">/ ${protGoal}g prot</span></div>
+            </div>
+          </div>
+          <div style="height:5px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:6px 0 2px;">
             <div style="height:100%;width:${pctK}%;background:${over?'#ef4444':cat.color};border-radius:99px;transition:width .3s;"></div>
           </div>
-          <div style="margin-top:12px;display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta diária (kcal):</span>
-            <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 8px;width:80px;font-size:13px;">
+          <div style="height:4px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden;margin:4px 0 10px;">
+            <div style="height:100%;width:${pctP}%;background:${protColor};border-radius:99px;transition:width .3s;"></div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta kcal:</span>
+              <input id="cdGoalInput" type="number" min="500" max="10000" value="${goal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:4px 7px;width:72px;font-size:13px;">
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:12px;color:rgba(255,255,255,.35);">Meta prot (g):</span>
+              <input id="cdProtGoalInput" type="number" min="20" max="400" value="${protGoal}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:4px 7px;width:60px;font-size:13px;">
+            </div>
           </div>
           ${groupSparkline(name, goal)}
         </div>`;
@@ -4936,12 +4956,17 @@ function openCategoryDetail(name) {
       if (cat.type === 'food') {
         const kcal = curData[`kcal_${it.id}`] || 0;
         const checked = kcal > 0;
-        return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);">
+        const prot = curData[`prot_${it.id}`] || 0;
+        return `<div style="display:flex;align-items:center;gap:8px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:wrap;">
           <span style="font-size:20px;min-width:24px;text-align:center">${it.icon}</span>
-          <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)'}">${it.label}</span>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input class="cd-meal-kcal" data-meal="${it.id}" type="number" min="0" max="5000" placeholder="0" value="${kcal||''}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:4px 7px;width:64px;font-size:13px;text-align:right;">
+          <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)';min-width:80px}">${it.label}</span>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <input class="cd-meal-kcal" data-meal="${it.id}" type="number" min="0" max="5000" placeholder="0" value="${kcal||''}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:4px 6px;width:58px;font-size:13px;text-align:right;">
             <span style="font-size:11px;color:rgba(255,255,255,.3)">kcal</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <input class="cd-meal-prot" data-meal="${it.id}" type="number" min="0" max="300" placeholder="0" value="${prot||''}" style="background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25);color:#c4b5fd;border-radius:8px;padding:4px 6px;width:50px;font-size:13px;text-align:right;">
+            <span style="font-size:11px;color:rgba(167,139,250,.5)">g prot</span>
           </div>
         </div>`;
       }
@@ -5027,6 +5052,15 @@ function openCategoryDetail(name) {
         const { h, m } = parseTimeStr(val);
         const totalMin = h * 60 + m;
         if (totalMin > 0) { setGroupMeta(name, { goal: totalMin }); rerender(); renderCheckDaily(); }
+      });
+    } else if (cat.type === 'food') {
+      document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
+        const v = parseInt(document.getElementById('cdGoalInput')?.value);
+        if (v > 0) { setGroupMeta(name, { ...getGroupMeta(name), goal: v }); rerender(); renderCheckDaily(); }
+      });
+      document.getElementById('cdProtGoalInput')?.addEventListener('blur', () => {
+        const v = parseInt(document.getElementById('cdProtGoalInput')?.value);
+        if (v > 0) { setGroupMeta(name, { ...getGroupMeta(name), protGoal: v }); rerender(); renderCheckDaily(); }
       });
     } else if (cat.type !== 'sleep') {
       document.getElementById('cdGoalInput')?.addEventListener('blur', () => {
@@ -5257,6 +5291,19 @@ function openCategoryDetail(name) {
         if (prevTotal < foodGoal && total >= foodGoal) {
           setTimeout(() => celebrateGroupGoal('food', cat.name, `${total} kcal registradas!`), 300);
         }
+      });
+    });
+
+    // proteína por refeição
+    overlay.querySelectorAll('.cd-meal-prot').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const mealId = inp.dataset.meal;
+        const v = Math.max(0, parseInt(inp.value) || 0);
+        const d2 = loadCheckData();
+        d2[`prot_${mealId}`] = v;
+        saveCheckData(d2);
+        rerender();
+        renderCheckDaily();
       });
     });
 
