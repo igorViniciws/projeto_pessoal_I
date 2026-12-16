@@ -5915,8 +5915,13 @@ async function renderDashboard() {
     </div>
   </div>
 
+  <!-- Reset -->
+  <div style="text-align:right;margin-bottom:8px">
+    <button id="btnResetCheckins" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:rgba(239,68,68,.7);border-radius:10px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">🗑 Zerar histórico</button>
+  </div>
+
   <!-- Por meta -->
-  <div class="dash-card-title" style="margin:24px 0 12px;font-size:16px;font-weight:700;color:rgba(255,255,255,.9)">🎯 Por categoria</div>
+  <div class="dash-card-title" style="margin:8px 0 12px;font-size:16px;font-weight:700;color:rgba(255,255,255,.9)">🎯 Por categoria</div>
   ${goals.map(g => {
     const { bars, pct30 } = barChart(g);
     const subs = g.subcategories || [];
@@ -5978,6 +5983,19 @@ async function renderDashboard() {
   });
   const kpiEl = document.getElementById('dashCheckVal');
   if (kpiEl) kpiEl.textContent = _total > 0 ? `${_done}/${_total}` : '—';
+
+  document.getElementById('btnResetCheckins')?.addEventListener('click', async () => {
+    if (!confirm('Zerar todo o histórico de check-ins e ofensiva? As metas e categorias serão mantidas.')) return;
+    const r = await fetch('/api/reset-checkins', { method: 'POST' });
+    if (r.ok) {
+      _udSave('checkData', {});
+      await loadGoals();
+      renderDashboard();
+      showToast('Histórico zerado. Hora de recomeçar! 🔥', 'success');
+    } else {
+      showToast('Erro ao zerar histórico', 'error');
+    }
+  });
 }
 
 // ---- Init ----

@@ -1110,6 +1110,27 @@ app.post('/api/chat/clear', async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+app.post('/api/reset-checkins', async (req, res) => {
+  try {
+    const goals = await getGoals();
+    for (const g of goals) {
+      g.checkIns = [];
+      g.streak = 0;
+      g.longestStreak = 0;
+      (g.subcategories || []).forEach(s => {
+        s.checkIns = [];
+        s.streak = 0;
+        s.longestStreak = 0;
+      });
+      await saveGoal(g);
+    }
+    // Limpa também dados de ofensiva e checkData do app_config
+    await setConfig('ofensiva', null);
+    await setConfig('dailyLog', {});
+    res.json({ ok: true, goalsReset: goals.length });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 app.listen(PORT, () => {
   console.log(`\n🔥 IGNITE em http://localhost:${PORT}\n`);
   // Keep-alive: evita que o Render (plano free) durma o serviço
