@@ -1112,36 +1112,34 @@ app.post('/api/chat/clear', async (req, res) => {
 
 app.post('/api/reset-checkins', async (req, res) => {
   try {
-    // Zera check_ins e longest_streak direto no Supabase para todas as metas
-    const { error: e1 } = await supabase
+    // Busca todas as metas e zera check_ins nas subcategorias também
+    const { data: rows, error: fetchErr } = await supabase
       .from('goals')
-      .update({ check_ins: [], longest_streak: 0, subcategories: supabase.raw ? undefined : undefined })
+      .select('id, subcategories')
       .eq('user_id', SHARED_USER);
+    if (fetchErr) throw fetchErr;
 
-    // Zera via loop para incluir subcategorias
-    const goals = await getGoals();
-    for (const g of goals) {
-      g.checkIns = [];
-      g.streak = 0;
-      g.longestStreak = 0;
-      (g.subcategories || []).forEach(s => {
-        s.checkIns = [];
-        s.streak = 0;
-        s.longestStreak = 0;
-      });
-      const row = goalToRow(g);
-      row.user_id = SHARED_USER;
-      await supabase.from('goals').update({
-        check_ins: [],
-        longest_streak: 0,
-        subcategories: row.subcategories
-      }).eq('id', g.id).eq('user_id', SHARED_USER);
+    // Atualiza cada meta direto no Supabase zerando check_ins e subcategorias
+    for (const row of (rows || [])) {
+      const cleanSubs = (row.subcategories || []).map(s => ({
+        ...s,
+        checkIns: [],
+        streak: 0,
+        longestStreak: 0
+      }));
+      const { error: upErr } = await supabase
+        .from('goals')
+        .update({ check_ins: [], longest_streak: 0, subcategories: cleanSubs })
+        .eq('id', row.id)
+        .eq('user_id', SHARED_USER);
+      if (upErr) throw upErr;
     }
-    // Limpa ofensiva, dailyLog e checkData do userdata
+
+    // Limpa ofensiva, dailyLog e checkData
     await setConfig('ofensiva', null);
     await setConfig('dailyLog', {});
     await setConfig('ud_checkData', {});
-    res.json({ ok: true, goalsReset: goals.length });
+    res.json({ ok: true, goalsReset: (rows || []).length });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
