@@ -1112,6 +1112,13 @@ app.post('/api/chat/clear', async (req, res) => {
 
 app.post('/api/reset-checkins', async (req, res) => {
   try {
+    // Zera check_ins e longest_streak direto no Supabase para todas as metas
+    const { error: e1 } = await supabase
+      .from('goals')
+      .update({ check_ins: [], longest_streak: 0, subcategories: supabase.raw ? undefined : undefined })
+      .eq('user_id', SHARED_USER);
+
+    // Zera via loop para incluir subcategorias
     const goals = await getGoals();
     for (const g of goals) {
       g.checkIns = [];
@@ -1122,11 +1129,18 @@ app.post('/api/reset-checkins', async (req, res) => {
         s.streak = 0;
         s.longestStreak = 0;
       });
-      await saveGoal(g);
+      const row = goalToRow(g);
+      row.user_id = SHARED_USER;
+      await supabase.from('goals').update({
+        check_ins: [],
+        longest_streak: 0,
+        subcategories: row.subcategories
+      }).eq('id', g.id).eq('user_id', SHARED_USER);
     }
-    // Limpa também dados de ofensiva e checkData do app_config
+    // Limpa ofensiva, dailyLog e checkData do userdata
     await setConfig('ofensiva', null);
     await setConfig('dailyLog', {});
+    await setConfig('ud_checkData', {});
     res.json({ ok: true, goalsReset: goals.length });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });

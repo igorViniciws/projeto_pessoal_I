@@ -5988,9 +5988,15 @@ async function renderDashboard() {
     if (!confirm('Zerar todo o histórico de check-ins e ofensiva? As metas e categorias serão mantidas.')) return;
     const r = await fetch('/api/reset-checkins', { method: 'POST' });
     if (r.ok) {
-      _udSave('checkData', {});
+      // Limpa cache local
+      _udCache.checkData = {};
+      globalOfensiva = null;
+      globalOfensivaDaysLeft = null;
+      await _udLoad(); // Recarrega tudo do servidor
       await loadGoals();
       renderDashboard();
+      renderCheckDaily();
+      renderOfensivaBanner?.();
       showToast('Histórico zerado. Hora de recomeçar! 🔥', 'success');
     } else {
       showToast('Erro ao zerar histórico', 'error');
