@@ -4959,7 +4959,7 @@ function openCategoryDetail(name) {
         const prot = curData[`prot_${it.id}`] || 0;
         return `<div style="display:flex;align-items:center;gap:8px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);flex-wrap:wrap;">
           <span style="font-size:20px;min-width:24px;text-align:center">${it.icon}</span>
-          <span style="flex:1;font-size:14px;color:${checked?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)';min-width:80px}">${it.label}</span>
+          <span style="flex:1;min-width:80px;font-size:14px;color:${checked?'rgba(255,255,255,.85)':'rgba(255,255,255,.5)'}">${it.label}</span>
           <div style="display:flex;align-items:center;gap:5px;">
             <input class="cd-meal-kcal" data-meal="${it.id}" type="number" min="0" max="5000" placeholder="0" value="${kcal||''}" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:4px 6px;width:58px;font-size:13px;text-align:right;">
             <span style="font-size:11px;color:rgba(255,255,255,.3)">kcal</span>
