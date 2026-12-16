@@ -4253,6 +4253,7 @@ function openCategoryPicker() {
 
   let newIcon = '⭐';
   let newColor = CUSTOM_CAT_COLORS[0];
+  let newItems = []; // itens da nova categoria
 
   sheet.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
@@ -4270,6 +4271,15 @@ function openCategoryPicker() {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" id="cpIconRow">
         ${CUSTOM_CAT_ICONS.map(i=>`<button class="cp-icon-pick" data-icon="${i}" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);font-size:18px;cursor:pointer;transition:all .15s;display:none">${i}</button>`).join('')}
+      </div>
+      <div style="margin-bottom:14px">
+        <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px">Itens / subcategorias</div>
+        <div id="cpItemsList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="cpItemEmoji" maxlength="4" placeholder="✅" style="width:40px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:7px;font-size:17px;">
+          <input id="cpItemLabel" placeholder="Nome do item (ex: Manhã)" style="flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-family:inherit;">
+          <button id="cpItemAdd" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:14px;flex-shrink:0">+</button>
+        </div>
       </div>
       <button id="cpCreateBtn" style="width:100%;background:linear-gradient(135deg,#ff6b00,#ff9500);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;padding:12px;cursor:pointer;letter-spacing:.3px;box-shadow:0 2px 12px rgba(255,107,0,.4)">+ Criar categoria</button>
     </div>
@@ -4351,13 +4361,44 @@ function openCategoryPicker() {
     });
   });
 
+  // Items da nova categoria
+  function renderNewItems() {
+    const list = sheet.querySelector('#cpItemsList');
+    if (!list) return;
+    list.innerHTML = newItems.map((it, i) => `
+      <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border-radius:10px;padding:7px 10px;">
+        <span style="font-size:16px">${it.icon}</span>
+        <span style="flex:1;font-size:13px;color:rgba(255,255,255,.8)">${it.label}</span>
+        <button class="cp-del-item" data-idx="${i}" style="background:none;border:none;color:rgba(255,255,255,.25);font-size:16px;cursor:pointer;padding:0 4px;line-height:1">×</button>
+      </div>`).join('');
+    list.querySelectorAll('.cp-del-item').forEach(btn => {
+      btn.addEventListener('click', () => { newItems.splice(parseInt(btn.dataset.idx), 1); renderNewItems(); });
+    });
+  }
+
+  function addNewItem() {
+    const icon = sheet.querySelector('#cpItemEmoji')?.value.trim() || '✅';
+    const label = sheet.querySelector('#cpItemLabel')?.value.trim();
+    if (!label) return;
+    newItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,5), icon, label });
+    sheet.querySelector('#cpItemEmoji').value = '';
+    sheet.querySelector('#cpItemLabel').value = '';
+    sheet.querySelector('#cpItemLabel').focus();
+    renderNewItems();
+  }
+
+  sheet.querySelector('#cpItemAdd').addEventListener('click', addNewItem);
+  sheet.querySelector('#cpItemLabel').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addNewItem(); } });
+
   // Create button
   sheet.querySelector('#cpCreateBtn').addEventListener('click', () => {
     const nameVal = sheet.querySelector('#cpNewName').value.trim();
     if (!nameVal) { sheet.querySelector('#cpNewName').style.borderColor='#ef4444'; return; }
     if (allCategories().find(c => c.name === nameVal)) { sheet.querySelector('#cpNewName').style.borderColor='#ef4444'; return; }
     const slug = nameVal.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-]/g,'') + '_' + Date.now();
-    const newCat = { name: nameVal, icon: newIcon, color: newColor, type: 'generic', items: [{id: slug, icon: newIcon, label: nameVal}] };
+    // Se não adicionou itens, cria 1 item com o nome da categoria
+    const items = newItems.length > 0 ? newItems : [{ id: slug, icon: newIcon, label: nameVal }];
+    const newCat = { name: nameVal, icon: newIcon, color: newColor, type: 'generic', items };
     const customs = loadCustomCategories();
     customs.push(newCat);
     saveCustomCategories(customs);
@@ -4365,9 +4406,10 @@ function openCategoryPicker() {
     saveActiveCategories([...active]);
     sheet.querySelector('#cpNewName').value = '';
     sheet.querySelector('#cpNewName').style.borderColor = 'rgba(255,255,255,.12)';
-    newIcon = '⭐'; newColor = CUSTOM_CAT_COLORS[0];
+    newIcon = '⭐'; newColor = CUSTOM_CAT_COLORS[0]; newItems = [];
     sheet.querySelector('#cpIconBtn').textContent = newIcon;
     sheet.querySelectorAll('.cp-color-swatch').forEach(b => b.style.border = `2.5px solid ${b.dataset.color === newColor ? '#fff' : 'transparent'}`);
+    renderNewItems();
     renderList();
     renderCheckDaily();
   });
