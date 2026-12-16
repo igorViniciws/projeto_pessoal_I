@@ -4281,21 +4281,29 @@ function openCategoryPicker() {
 
   function renderList() {
     const customs = loadCustomCategories();
-    const all = [...PRESET_CATEGORIES, ...customs];
-    sheet.querySelector('#cpList').innerHTML = all.map(cat => {
+    const typeLabel = c => ({food:'Kcal · refeições',sleep:'Horas dormidas',exercise:'Cronômetro',water:'Ingestão de água',generic:'Check diário'}[c.type] || 'Check diário');
+
+    function catRow(cat, isCustom) {
       const on = active.has(cat.name);
-      const typeLabel = {food:'Kcal · refeições',sleep:'Horas dormidas',exercise:'Cronômetro',water:'Ingestão de água',generic:'Check diário'}[cat.type] || 'Check diário';
-      const isCustom = !PRESET_CATEGORIES.find(p => p.name === cat.name);
       return `<div class="cp-row" data-name="${cat.name}" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:${on?cat.color+'18':'rgba(255,255,255,.04)'};border:1.5px solid ${on?cat.color+'55':'rgba(255,255,255,.07)'};cursor:pointer;transition:all .2s">
         <span style="font-size:26px;min-width:32px;text-align:center">${cat.icon}</span>
         <div style="flex:1">
-          <div style="font-weight:700;color:#fff;font-size:15px">${cat.name}${isCustom?` <span style="font-size:10px;background:rgba(255,255,255,.1);padding:2px 7px;border-radius:20px;color:rgba(255,255,255,.45);font-weight:600">CUSTOM</span>`:''}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">${typeLabel}</div>
+          <div style="font-weight:700;color:#fff;font-size:15px">${cat.name}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:2px">${typeLabel(cat)}</div>
         </div>
         ${isCustom?`<button class="cp-del-custom" data-name="${cat.name}" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);border-radius:8px;color:#f87171;font-size:12px;font-weight:700;padding:4px 8px;cursor:pointer;margin-right:8px;flex-shrink:0">🗑</button>`:''}
         <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${on?cat.color:'rgba(255,255,255,.2)'};background:${on?cat.color:'transparent'};display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .2s">${on?'✔':''}</div>
       </div>`;
-    }).join('');
+    }
+
+    let html = '';
+    if (customs.length > 0) {
+      html += `<div style="font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-bottom:8px">Suas categorias</div>`;
+      html += customs.map(cat => catRow(cat, true)).join('');
+      html += `<div style="font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:rgba(255,255,255,.35);margin:16px 0 8px">Categorias padrão</div>`;
+    }
+    html += PRESET_CATEGORIES.map(cat => catRow(cat, false)).join('');
+    sheet.querySelector('#cpList').innerHTML = html;
     sheet.querySelectorAll('.cp-row').forEach(row => {
       row.addEventListener('click', e => {
         if (e.target.closest('.cp-del-custom')) return;
